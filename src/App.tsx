@@ -1,0 +1,501 @@
+import React, { useState, useEffect, useRef } from "react";
+import {
+  ResumeData,
+  ThemeConfig,
+  ZoomLevel,
+  SaveStatus,
+  ActiveAppView,
+  TemplateId,
+} from "./types";
+import {
+  initialResumeData,
+  initialThemeConfig,
+} from "./data/initialResume";
+import { arabicResumeData } from "./data/arabicResume";
+import {
+  isUntouchedEnglishResume,
+  isUntouchedArabicResume,
+  isUntouchedDemoResume,
+  STORAGE_KEY_USER_EDITED,
+} from "./lib/resumeSafety";
+import { Navbar } from "./components/navigation/Navbar";
+import { LandingPage } from "./components/landing/LandingPage";
+import { ResumeBuilder } from "./components/resume/ResumeBuilder";
+import { JobTailorModal } from "./components/resume/tailor/JobTailorModal";
+import { AISettingsModal } from "./components/ai/AISettingsModal";
+import { ResumeImportModal } from "./components/resume/import/ResumeImportModal";
+import { ToastContainer, ToastMessage } from "./components/ui/Toast";
+import { useLanguage } from "./context/LanguageContext";
+import { exportResumeToPDF } from "./lib/export/pdfExport";
+
+const STORAGE_KEY_RESUME = "resumecraft_data_v1";
+const STORAGE_KEY_THEME = "resumecraft_theme_v1";
+
+export default function App() {
+  const { language, isRtl, t } = useLanguage();
+
+  // Current view: "landing" or "builder" (builder can be accessed or switched anytime)
+  const [currentView, setCurrentView] = useState<ActiveAppView>("builder");
+
+  // Track whether the user has made any custom edits to the resume
+  const [hasUserEdited, setHasUserEdited] = useState<boolean>(() => {
+    try {
+      if (localStorage.getItem(STORAGE_KEY_USER_EDITED) === "true") {
+        return true;
+      }
+      const saved = localStorage.getItem(STORAGE_KEY_RESUME);
+      if (saved) {
+        const parsed: ResumeData = JSON.parse(saved);
+        // If saved data is NOT untouched seed, user has edited
+        return !isUntouchedDemoResume(parsed);
+      }
+    } catch {
+      // ignore
+    }
+    return false;
+  });
+
+  // Resume Data State with LocalStorage persistence
+  const [resumeData, setResumeData] = useState<ResumeData>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_RESUME);
+      if (saved) {
+        return JSON.parse(saved);
+      }
+    } catch (e) {
+      console.error("Error reading localStorage", e);
+    }
+    // If first visit without saved data, pick seed based on language
+    const savedLang = typeof window !== "undefined" ? localStorage.getItem("resumecraft_language") : null;
+    if (savedLang === "ar") {
+      return arabicResumeData;
+    }
+    return initialResumeData;
+  });
+
+  // Language switch watcher - Strictly enforces the Data Safety Rule:
+  // "Never overwrite, reset, or translate the user's existing resume content automatically when switching between English and Arabic.
+  // Only use the predefined Arabic seed resume when the user is still using the untouched initial demo resume. Once the user has made any edits, preserve their exact resume data across language switches."
+  const prevLanguageRef = useRef(language);
+
+  useEffect(() => {
+    const prevLang = prevLanguageRef.current;
+    if (prevLang !== language) {
+      prevLanguageRef.current = language;
+
+      // Only swap seed data if user has NOT edited and is still using untouched initial demo resume
+      if (!hasUserEdited) {
+        if (prevLang === "en" && language === "ar" && isUntouchedEnglishResume(resumeData)) {
+          setResumeData(arabicResumeData);
+          try {
+            localStorage.setItem(STORAGE_KEY_RESUME, JSON.stringify(arabicResumeData));
+          } catch {
+            // ignore
+          }
+          addToast({
+            type: "info",
+            title: "النموذج العربي التوضيحي",
+            description: "تم تحميل سيرة ذاتية نموذجية باللغة العربية تلقائياً.",
+          });
+        } else if (prevLang === "ar" && language === "en" && isUntouchedArabicResume(resumeData)) {
+          setResumeData(initialResumeData);
+          try {
+            localStorage.setItem(STORAGE_KEY_RESUME, JSON.stringify(initialResumeData));
+          } catch {
+            // ignore
+          }
+          addToast({
+            type: "info",
+            title: "English Sample Profile",
+            description: "Loaded initial English demo resume.",
+          });
+        }
+      }
+      // If hasUserEdited is true, we strictly preserve the exact resume data across language switches.
+    }
+  }, [language, hasUserEdited, resumeData]);
+
+  // Theme configuration
+  const [theme, setTheme] = useState<ThemeConfig>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_THEME);
+      if (saved) {
+        return JSON.parse(saved);
+      }
+    } catch (e) {
+      console.error("Error reading localStorage theme", e);
+    }
+    return initialThemeConfig;
+  });
+
+  // Zoom control
+  const [zoom, setZoom] = useState<ZoomLevel>(100);
+
+  // Save status state: "saved" | "saving" | "unsaved"
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
+  const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Template modal state
+  const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
+
+  // Tailor to Job modal state
+  const [isTailorModalOpen, setIsTailorModalOpen] = useState(false);
+
+  // AI Provider Settings modal state
+  const [isAISettingsModalOpen, setIsAISettingsModalOpen] = useState(false);
+
+  // Import Resume modal state
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+
+  // PDF Export loading state
+  const [isExporting, setIsExporting] = useState(false);
+
+  // Toasts
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  const addToast = (toast: Omit<ToastMessage, "id">) => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    setToasts((prev) => [...prev, { ...toast, id }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4500);
+  };
+
+  const dismissToast = (id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  // Autosave handler with debounce and edit tracking
+  const handleUpdateResumeData = (newData: ResumeData) => {
+    setResumeData(newData);
+    setSaveStatus("saving");
+
+    // Mark as user-edited if it deviates from demo resumes
+    if (!hasUserEdited) {
+      if (!isUntouchedDemoResume(newData)) {
+        setHasUserEdited(true);
+        try {
+          localStorage.setItem(STORAGE_KEY_USER_EDITED, "true");
+        } catch {
+          // ignore
+        }
+      }
+    }
+
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current);
+    }
+
+    saveTimeoutRef.current = setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE_KEY_RESUME, JSON.stringify(newData));
+        setSaveStatus("saved");
+      } catch (err) {
+        console.error("Failed to save resume data", err);
+        setSaveStatus("unsaved");
+      }
+    }, 600);
+  };
+
+  // Theme update handler
+  const handleUpdateTheme = (newTheme: ThemeConfig) => {
+    setTheme(newTheme);
+    try {
+      localStorage.setItem(STORAGE_KEY_THEME, JSON.stringify(newTheme));
+    } catch (err) {
+      console.error("Failed to save theme", err);
+    }
+  };
+
+  // Reset to initial sample data (language-aware)
+  const handleResetData = () => {
+    const isArabic = language === "ar";
+    const confirmMsg = isArabic
+      ? "هل تريد بالتأكيد استعادة النموذج التوضيحي المبدئي؟ سيتم استبدال أي تعديلات قمت بها."
+      : "Reset resume to original sample profile? Any custom edits will be replaced.";
+
+    if (window.confirm(confirmMsg)) {
+      const targetData = isArabic ? arabicResumeData : initialResumeData;
+      setResumeData(targetData);
+      setTheme(initialThemeConfig);
+      setHasUserEdited(false);
+      try {
+        localStorage.setItem(STORAGE_KEY_RESUME, JSON.stringify(targetData));
+        localStorage.setItem(STORAGE_KEY_THEME, JSON.stringify(initialThemeConfig));
+        localStorage.removeItem(STORAGE_KEY_USER_EDITED);
+      } catch {
+        // ignore
+      }
+      addToast({
+        type: "info",
+        title: isArabic ? "تمت استعادة النموذج التجريبي" : "Sample profile restored",
+        description: isArabic
+          ? "تمت استعادة النموذج النموذجي لمهندس برمجيات أول."
+          : "Pre-populated with Senior Software Engineer data.",
+      });
+    }
+  };
+
+  // Explicit action: Load Arabic seed profile on demand
+  const handleLoadArabicData = () => {
+    const confirmMsg = hasUserEdited
+      ? "هل تريد بالتأكيد تحميل النموذج العربي التوضيحي؟ سيتم استبدال المحتوى المكتوب حالياً."
+      : "هل تريد تحميل النموذج العربي التوضيحي الآن؟";
+
+    if (window.confirm(confirmMsg)) {
+      setResumeData(arabicResumeData);
+      setHasUserEdited(false);
+      try {
+        localStorage.setItem(STORAGE_KEY_RESUME, JSON.stringify(arabicResumeData));
+        localStorage.removeItem(STORAGE_KEY_USER_EDITED);
+      } catch {
+        // ignore
+      }
+      addToast({
+        type: "success",
+        title: "تم تحميل النموذج العربي بنجاح",
+        description: "يمكنك الآن تعديل وتخصيص البيانات بكل سهولة.",
+      });
+    }
+  };
+
+  // Action: Export PDF (Direct vector-quality PDF file download with jsPDF & html2canvas)
+  const handleExportPDF = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+
+    addToast({
+      type: "info",
+      title: isRtl ? "جارٍ إنشاء ملف PDF..." : "Generating PDF document...",
+      description: isRtl
+        ? "تجهيز السيرة الذاتية بجودة A4 عالية الدقة للتحميل المباشر."
+        : "Rendering high-resolution A4 document for direct download.",
+    });
+
+    try {
+      const result = await exportResumeToPDF({
+        resumeData,
+        isRtl,
+      });
+
+      if (result.success) {
+        addToast({
+          type: "success",
+          title: isRtl ? "تم تحميل ملف PDF بنجاح" : "PDF Downloaded Successfully",
+          description: isRtl
+            ? `تم حفظ ملف ${resumeData.personalInfo.fullName || "السيرة الذاتية"} في مجلد التنزيلات.`
+            : `Saved ${resumeData.personalInfo.fullName || "Resume"} to your downloads folder.`,
+        });
+      } else {
+        // Fallback to browser print if DOM rasterization faced an issue
+        addToast({
+          type: "info",
+          title: isRtl ? "جاري فتح نافذة الطباعة" : "Opening Print Dialog",
+          description: isRtl
+            ? "يمكنك حفظ المستند بصيغة PDF من نافذة الطباعة."
+            : "You can save as PDF directly from the print dialog.",
+        });
+        window.print();
+      }
+    } catch (err) {
+      console.error("PDF Export error:", err);
+      addToast({
+        type: "error",
+        title: isRtl ? "تعذر التحميل المباشر" : "Direct Download Failed",
+        description: isRtl
+          ? "جاري فتح نافذة الطباعة كبديل لحفظ المستند."
+          : "Opening browser print dialog as fallback...",
+      });
+      window.print();
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  // Action: Print Resume directly via browser print engine
+  const handlePrintResume = () => {
+    try {
+      window.print();
+    } catch {
+      // In case window.print is blocked in iframe, run direct PDF download
+      handleExportPDF();
+    }
+  };
+
+  // Action: Export JSON
+  const handleExportJSON = () => {
+    try {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(resumeData, null, 2));
+      const downloadAnchor = document.createElement("a");
+      downloadAnchor.setAttribute("href", dataStr);
+      downloadAnchor.setAttribute("download", `Resume-${resumeData.personalInfo.fullName.replace(/\s+/g, "_") || "ResumeCraft"}.json`);
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+
+      addToast({
+        type: "success",
+        title: "JSON Data Exported",
+        description: "Your raw resume state has been downloaded.",
+      });
+    } catch (e) {
+      addToast({
+        type: "error",
+        title: "Export Failed",
+        description: "Could not generate JSON backup.",
+      });
+    }
+  };
+
+  // Action: Export Plain Text
+  const handleExportText = () => {
+    const lines: string[] = [];
+    const info = resumeData.personalInfo;
+    lines.push(info.fullName);
+    lines.push(info.jobTitle);
+    lines.push([info.email, info.phone, info.location, info.linkedin, info.portfolio].filter(Boolean).join(" | "));
+    lines.push("\n" + "=".repeat(40) + "\n");
+
+    if (resumeData.summary) {
+      lines.push(t.summarySectionTitle);
+      lines.push(resumeData.summary);
+      lines.push("\n");
+    }
+
+    if (resumeData.experience.length > 0) {
+      lines.push(t.experienceSectionTitle);
+      resumeData.experience.forEach((exp) => {
+        lines.push(`${exp.jobTitle} - ${exp.company} (${exp.startDate} - ${exp.current ? t.currentPresent : exp.endDate})`);
+        exp.bullets.forEach((b) => lines.push(`* ${b}`));
+        lines.push("");
+      });
+    }
+
+    if (resumeData.skills.length > 0) {
+      lines.push(t.skillsSectionTitle);
+      lines.push(resumeData.skills.map((s) => `${s.name} (${s.level})`).join(", "));
+      lines.push("\n");
+    }
+
+    if (resumeData.education.length > 0) {
+      lines.push(t.educationSectionTitle);
+      resumeData.education.forEach((edu) => {
+        lines.push(`${edu.degree} - ${edu.institution} (${edu.graduationYear})`);
+        if (edu.description) lines.push(edu.description);
+        lines.push("");
+      });
+    }
+
+    const fullText = lines.join("\n");
+    navigator.clipboard.writeText(fullText);
+
+    addToast({
+      type: "success",
+      title: language === "ar" ? "تم نسخ النص بنجاح" : "Plain Text Copied",
+      description: language === "ar" ? "تم نسخ محتوى السيرة الذاتية إلى الحافظة." : "Formatted resume text copied to clipboard for direct portal submission.",
+    });
+  };
+
+  // Switch view from Landing to Builder with optional template pre-selected
+  const handleStartBuilding = (templateId?: TemplateId) => {
+    if (templateId) {
+      handleUpdateTheme({ ...theme, templateId });
+    }
+    setCurrentView("builder");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 selection:bg-indigo-500 selection:text-white">
+      {/* Top Application Bar */}
+      <Navbar
+        currentView={currentView}
+        onSwitchView={setCurrentView}
+        saveStatus={saveStatus}
+        currentTemplateId={theme.templateId}
+        onOpenTemplateModal={() => setIsTemplateModalOpen(true)}
+        onOpenTailorModal={() => setIsTailorModalOpen(true)}
+        onOpenAISettings={() => setIsAISettingsModalOpen(true)}
+        onOpenImportModal={() => setIsImportModalOpen(true)}
+        zoom={zoom}
+        onUpdateZoom={setZoom}
+        onExportPDF={handleExportPDF}
+        onPrintResume={handlePrintResume}
+        onExportJSON={handleExportJSON}
+        onExportText={handleExportText}
+        isExporting={isExporting}
+      />
+
+      {/* Main View Router: Landing Page vs Interactive Builder */}
+      <main className="flex-1 flex flex-col">
+        {currentView === "landing" ? (
+          <LandingPage
+            onStartBuilding={handleStartBuilding}
+            onOpenImportModal={() => {
+              setCurrentView("builder");
+              setIsImportModalOpen(true);
+            }}
+          />
+        ) : (
+          <ResumeBuilder
+            data={resumeData}
+            onChangeData={handleUpdateResumeData}
+            theme={theme}
+            onChangeTheme={handleUpdateTheme}
+            zoom={zoom}
+            onChangeZoom={setZoom}
+            onResetData={handleResetData}
+            onLoadArabicData={handleLoadArabicData}
+            isTemplateModalOpen={isTemplateModalOpen}
+            onCloseTemplateModal={() => setIsTemplateModalOpen(false)}
+            onOpenTailorModal={() => setIsTailorModalOpen(true)}
+            onOpenAISettings={() => setIsAISettingsModalOpen(true)}
+            onOpenImportModal={() => setIsImportModalOpen(true)}
+            onExportPDF={handleExportPDF}
+            isExporting={isExporting}
+          />
+        )}
+      </main>
+
+      {/* Import Resume Modal */}
+      <ResumeImportModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        currentResume={resumeData}
+        onImportSuccess={(newData, message) => {
+          handleUpdateResumeData(newData);
+          addToast({
+            type: "success",
+            title: language === "ar" ? "تم استيراد السيرة الذاتية" : "Resume Imported",
+            description: message,
+          });
+        }}
+        onOpenAISettings={() => setIsAISettingsModalOpen(true)}
+      />
+
+      {/* Tailor to Job AI Modal */}
+      <JobTailorModal
+        isOpen={isTailorModalOpen}
+        onClose={() => setIsTailorModalOpen(false)}
+        resume={resumeData}
+        onUpdateResume={handleUpdateResumeData}
+        onShowToast={(title, desc, type) =>
+          addToast({ title, description: desc, type: type || "success" })
+        }
+        onOpenAISettings={() => setIsAISettingsModalOpen(true)}
+      />
+
+      {/* AI Provider / Bring Your Own Key Settings Modal */}
+      <AISettingsModal
+        isOpen={isAISettingsModalOpen}
+        onClose={() => setIsAISettingsModalOpen(false)}
+        onShowToast={(title, desc, type) =>
+          addToast({ title, description: desc, type: type || "info" })
+        }
+      />
+
+      {/* Toast Notification Layer */}
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+    </div>
+  );
+}

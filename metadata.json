@@ -1,0 +1,6 @@
+{
+  "name": "ResumeCraft",
+  "description": "Production-quality SaaS Resume Builder with AI-powered resume import (PDF, DOCX), live A4 preview, customizable ATS-friendly templates, and interactive editor.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

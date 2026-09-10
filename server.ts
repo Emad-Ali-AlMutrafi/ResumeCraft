@@ -1,0 +1,214 @@
+import express, { Request, Response } from "express";
+import path from "path";
+import { createServer as createViteServer } from "vite";
+import { testProviderConnection, executeProviderAnalysis } from "./src/lib/ai/serverAI";
+import { extractDocumentText } from "./src/services/resume-import/fileTextExtractor";
+import { parseResumeWithAI } from "./src/services/resume-import/aiResumeParser";
+import { validateAndNormalizeExtractedResume } from "./src/services/resume-import/schemaValidation";
+
+async function startServer() {
+  const app = express();
+  const PORT = 3000;
+
+  // Parse JSON payloads supporting up to 20mb for base64 encoded document uploads
+  app.use(express.json({ limit: "20mb" }));
+
+  // Health check endpoint
+  app.get("/api/health", (_req: Request, res: Response) => {
+    res.json({ status: "ok", timestamp: new Date().toISOString() });
+  });
+
+  // Test AI Provider Connection
+  app.post("/api/ai/test", async (req: Request, res: Response) => {
+    try {
+      const { provider, apiKey, model, baseUrl } = req.body || {};
+
+      if (!provider || !apiKey) {
+        return res.status(400).json({
+          success: false,
+          message: "Provider and API Key are required.",
+        });
+      }
+
+      const result = await testProviderConnection({
+        provider,
+        apiKey,
+        model,
+        baseUrl,
+      });
+
+      res.status(result.success ? 200 : 400).json(result);
+    } catch (err: any) {
+      console.error("Error testing AI connection:", err?.message);
+      res.status(500).json({
+        success: false,
+        message: "Unable to connect to this provider. Check your API key, model, and configuration.",
+      });
+    }
+  });
+
+  // Analyze Resume + Job Description with BYOK Provider
+  app.post("/api/ai/analyze", async (req: Request, res: Response) => {
+    try {
+      const { providerConfig, resume, job, language } = req.body || {};
+
+      if (!providerConfig || !providerConfig.apiKey) {
+        return res.status(400).json({
+          success: false,
+          error: "AI Provider is not configured or missing API key.",
+        });
+      }
+
+      if (!job || !job.description || !job.description.trim()) {
+        return res.status(400).json({
+          success: false,
+          error: "Job description is required for analysis.",
+        });
+      }
+
+      if (!resume) {
+        return res.status(400).json({
+          success: false,
+          error: "Resume data is required for analysis.",
+        });
+      }
+
+      const analysis = await executeProviderAnalysis(
+        resume,
+        job,
+        providerConfig,
+        language || "en"
+      );
+
+      res.json({
+        success: true,
+        analysis,
+        providerUsed: providerConfig.provider,
+        modelUsed: providerConfig.model,
+      });
+    } catch (err: any) {
+      console.error("AI Analysis failed:", err?.message);
+      res.status(500).json({
+        success: false,
+        error: err?.message || "Failed to analyze resume against job description.",
+      });
+    }
+  });
+
+  // Import Resume Endpoint: Extract text, parse with AI provider, validate and return ResumeData
+  app.post("/api/resume/import", async (req: Request, res: Response) => {
+    try {
+      const { fileName, fileType, fileBase64, providerConfig, language } = req.body || {};
+
+      if (!fileBase64 || !fileName) {
+        return res.status(400).json({
+          success: false,
+          errorCode: "CORRUPT_DOCUMENT",
+          error: "No file content was received for import.",
+        });
+      }
+
+      if (!providerConfig || !providerConfig.apiKey || !providerConfig.apiKey.trim()) {
+        return res.status(400).json({
+          success: false,
+          errorCode: "NO_PROVIDER",
+          error: "AI import requires an AI provider. Configure your provider in AI Settings.",
+        });
+      }
+
+      // Convert Base64 payload to in-memory Buffer (no disk persistence)
+      const buffer = Buffer.from(fileBase64, "base64");
+
+      // Validate size (max 10MB)
+      if (buffer.length > 10 * 1024 * 1024) {
+        return res.status(400).json({
+          success: false,
+          errorCode: "FILE_TOO_LARGE",
+          error: "The uploaded file exceeds the 10 MB maximum limit.",
+        });
+      }
+
+      // Step 1: Text extraction from document
+      let extraction;
+      try {
+        extraction = await extractDocumentText(buffer, fileName, fileType);
+      } catch (extractErr: any) {
+        return res.status(400).json({
+          success: false,
+          errorCode: "NO_TEXT",
+          error: extractErr?.message || "Could not read text from this document.",
+        });
+      }
+
+      // Step 2: AI Parsing with BYOK credentials
+      let rawAiJson = "";
+      try {
+        rawAiJson = await parseResumeWithAI(
+          extraction.text,
+          providerConfig,
+          language || "en"
+        );
+      } catch (aiErr: any) {
+        console.error("AI parse execution error:", aiErr?.message);
+        return res.status(500).json({
+          success: false,
+          errorCode: "AI_FAILED",
+          error: aiErr?.message || "Failed to structure resume with the selected AI provider.",
+        });
+      }
+
+      // Step 3: Schema validation & normalization
+      try {
+        const payload = validateAndNormalizeExtractedResume(rawAiJson, {
+          fileName,
+          fileSize: buffer.length,
+          rawTextPreview: extraction.text.slice(0, 3000),
+          isScanned: extraction.isScanned,
+        });
+
+        res.json({
+          success: true,
+          data: payload,
+        });
+      } catch (valErr: any) {
+        console.error("Validation error:", valErr?.message);
+        return res.status(500).json({
+          success: false,
+          errorCode: "VALIDATION_FAILED",
+          error: valErr?.message || "Could not validate the structured resume data.",
+        });
+      }
+    } catch (err: any) {
+      console.error("Resume import unexpected failure:", err?.message);
+      res.status(500).json({
+        success: false,
+        errorCode: "AI_FAILED",
+        error: "An unexpected error occurred while processing your resume.",
+      });
+    }
+  });
+
+  // Vite middleware in development vs Static serving in production
+  if (process.env.NODE_ENV !== "production") {
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: "spa",
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.join(process.cwd(), "dist");
+    app.use(express.static(distPath));
+    app.get("*", (_req: Request, res: Response) => {
+      res.sendFile(path.join(distPath, "index.html"));
+    });
+  }
+
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log(`ResumeCraft server running on http://0.0.0.0:${PORT}`);
+  });
+}
+
+startServer().catch((err) => {
+  console.error("Failed to start server:", err);
+  process.exit(1);
+});
