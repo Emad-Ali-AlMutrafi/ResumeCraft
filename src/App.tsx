@@ -264,6 +264,12 @@ export default function App() {
     if (isExporting) return;
     setIsExporting(true);
 
+    // If on landing page, ensure builder view is mounted so resume element exists
+    if (currentView !== "builder") {
+      setCurrentView("builder");
+      await new Promise((r) => setTimeout(r, 200));
+    }
+
     addToast({
       type: "info",
       title: isRtl ? "جارٍ إنشاء ملف PDF..." : "Generating PDF document...",
@@ -287,15 +293,15 @@ export default function App() {
             : `Saved ${resumeData.personalInfo.fullName || "Resume"} to your downloads folder.`,
         });
       } else {
-        // Fallback to browser print if DOM rasterization faced an issue
         addToast({
-          type: "info",
-          title: isRtl ? "جاري فتح نافذة الطباعة" : "Opening Print Dialog",
-          description: isRtl
-            ? "يمكنك حفظ المستند بصيغة PDF من نافذة الطباعة."
-            : "You can save as PDF directly from the print dialog.",
+          type: "error",
+          title: isRtl ? "تعذر التحميل المباشر" : "Direct Download Issue",
+          description:
+            result.error ||
+            (isRtl
+              ? "يمكنك استخدام زر الطباعة (طباعة / PDF) لحفظ المستند عبر المتصفح."
+              : "You can use the Print / PDF option to save directly from your browser."),
         });
-        window.print();
       }
     } catch (err) {
       console.error("PDF Export error:", err);
@@ -303,21 +309,24 @@ export default function App() {
         type: "error",
         title: isRtl ? "تعذر التحميل المباشر" : "Direct Download Failed",
         description: isRtl
-          ? "جاري فتح نافذة الطباعة كبديل لحفظ المستند."
-          : "Opening browser print dialog as fallback...",
+          ? "حدث خطأ أثناء إنشاء الملف، يرجى المحاولة مرة أخرى أو استخدام خيار الطباعة."
+          : "An error occurred while generating the PDF. Please try again or use the print option.",
       });
-      window.print();
     } finally {
       setIsExporting(false);
     }
   };
 
   // Action: Print Resume directly via browser print engine
-  const handlePrintResume = () => {
+  const handlePrintResume = async () => {
+    if (currentView !== "builder") {
+      setCurrentView("builder");
+      await new Promise((r) => setTimeout(r, 200));
+    }
+
     try {
       window.print();
     } catch {
-      // In case window.print is blocked in iframe, run direct PDF download
       handleExportPDF();
     }
   };
@@ -406,7 +415,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 selection:bg-indigo-500 selection:text-white">
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 selection:bg-indigo-500 selection:text-white print:!min-h-0 print:!h-auto print:!bg-white print:!overflow-visible">
       {/* Top Application Bar */}
       <Navbar
         currentView={currentView}
@@ -427,7 +436,7 @@ export default function App() {
       />
 
       {/* Main View Router: Landing Page vs Interactive Builder */}
-      <main className="flex-1 flex flex-col">
+      <main className="flex-1 flex flex-col print:!h-auto print:!overflow-visible">
         {currentView === "landing" ? (
           <LandingPage
             onStartBuilding={handleStartBuilding}

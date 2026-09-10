@@ -63,23 +63,29 @@ export async function exportResumeToPDF({
   }
 
   // 3. Create an isolated off-screen staging container
-  // This guarantees that CSS zoom/scale or mobile tab visibility won't distort the capture
+  // Positioned at (0, 0) with deep negative z-index behind the page body
+  // This keeps it within valid rendering viewport coordinates (x: 0, y: 0) for html2canvas
+  // while remaining completely invisible to the user.
   const stage = document.createElement("div");
   stage.id = "resume-export-staging-area";
+  stage.className = "no-print";
   stage.setAttribute("dir", isRtl ? "rtl" : "ltr");
   stage.style.position = "fixed";
-  stage.style.left = "-99999px";
+  stage.style.left = "0";
   stage.style.top = "0";
   stage.style.width = "794px"; // 210mm at 96 DPI
   stage.style.minHeight = "1123px"; // 297mm at 96 DPI
   stage.style.background = "#ffffff";
-  stage.style.zIndex = "-99999";
+  stage.style.zIndex = "-999999";
   stage.style.opacity = "1";
   stage.style.pointerEvents = "none";
   stage.style.display = "block";
+  stage.style.visibility = "visible";
+  stage.style.margin = "0";
+  stage.style.padding = "0";
   stage.style.transform = "none";
 
-  // Clone source DOM
+  // Clone source DOM and force unscaled standard A4 geometry
   const clone = sourceElement.cloneNode(true) as HTMLElement;
   clone.style.transform = "none";
   clone.style.margin = "0";
@@ -91,13 +97,33 @@ export async function exportResumeToPDF({
   clone.style.minHeight = "1123px";
   clone.style.display = "block";
   clone.style.visibility = "visible";
+  clone.style.background = "#ffffff";
 
   stage.appendChild(clone);
   document.body.appendChild(stage);
 
   try {
-    // Small pause to allow browser reflow in stage
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    // Wait for embedded images (avatars, logos) if any
+    const images = Array.from(clone.querySelectorAll("img"));
+    if (images.length > 0) {
+      await Promise.all(
+        images.map(
+          (img) =>
+            new Promise((resolve) => {
+              if (img.complete) resolve(true);
+              else {
+                img.onload = () => resolve(true);
+                img.onerror = () => resolve(true);
+              }
+            })
+        )
+      );
+    }
+
+    // Reflow pause to allow complete layout calculation in stage
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    const totalHeight = Math.max(clone.scrollHeight, clone.offsetHeight, 1123);
 
     // 4. Capture with html2canvas at 2x resolution
     const canvas = await html2canvas(clone, {
@@ -106,8 +132,12 @@ export async function exportResumeToPDF({
       allowTaint: true,
       logging: false,
       backgroundColor: "#ffffff",
+      scrollX: 0,
+      scrollY: 0,
+      x: 0,
+      y: 0,
       width: 794,
-      height: clone.scrollHeight > 1123 ? clone.scrollHeight : 1123,
+      height: totalHeight,
       windowWidth: 1200,
     });
 

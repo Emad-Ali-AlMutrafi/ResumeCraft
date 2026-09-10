@@ -47,7 +47,7 @@ export const ResumeBuilder: React.FC<ResumeBuilderProps> = ({
   const [mobileTab, setMobileTab] = useState<"edit" | "preview">("edit");
 
   return (
-    <div className="flex-1 flex flex-col h-[calc(100vh-3.5rem)] overflow-hidden bg-slate-100">
+    <div className="flex-1 flex flex-col h-[calc(100vh-3.5rem)] overflow-hidden bg-slate-100 print:!h-auto print:!overflow-visible print:!bg-white">
       {/* Mobile Segmented View Control (visible on screens < lg) */}
       <div className="no-print lg:hidden bg-white border-b border-slate-200 px-4 py-2 flex items-center justify-between">
         <div className="flex items-center bg-slate-100 p-0.5 rounded-lg text-xs font-semibold w-full max-w-xs mx-auto">
@@ -79,7 +79,7 @@ export const ResumeBuilder: React.FC<ResumeBuilderProps> = ({
       </div>
 
       {/* Main Split-Pane Workspace */}
-      <div className="flex-1 flex overflow-hidden relative">
+      <div className="flex-1 flex overflow-hidden relative print:!h-auto print:!overflow-visible print:!block">
         {/*
           Left Pane: Resume Editor Panel
           Desktop: ~46% width, full height scrollable
@@ -154,10 +154,10 @@ export const ResumeBuilder: React.FC<ResumeBuilderProps> = ({
           aria-label="Resume Preview Canvas"
           className={`${
             mobileTab === "preview" ? "flex" : "hidden"
-          } lg:flex flex-col flex-1 h-full bg-slate-200/50 overflow-hidden relative`}
+          } lg:flex flex-col flex-1 h-full bg-slate-200/50 overflow-hidden relative print:!flex print:!w-full print:!h-auto print:!overflow-visible print:!bg-white print:!p-0 print:!m-0`}
         >
           {/* Floating Toolbar positioned neatly above the document workspace */}
-          <div className="p-3 sm:px-6 sm:pt-4 sm:pb-2 shrink-0 max-w-4xl w-full mx-auto">
+          <div className="no-print p-3 sm:px-6 sm:pt-4 sm:pb-2 shrink-0 max-w-4xl w-full mx-auto">
             <ResumeToolbar
               theme={theme}
               onUpdateTheme={onChangeTheme}
@@ -172,7 +172,7 @@ export const ResumeBuilder: React.FC<ResumeBuilderProps> = ({
           </div>
 
           {/* Printable & Interactive Live A4 Document Container */}
-          <div className="flex-1 overflow-auto">
+          <div className="flex-1 overflow-auto print:!overflow-visible print:!h-auto print:!p-0 print:!m-0">
             <ResumePreview data={data} theme={theme} zoom={zoom} />
           </div>
         </section>

@@ -15,7 +15,7 @@ export const ResumePreview: React.FC<ResumePreviewProps> = ({ data, theme, zoom 
   const scale = zoom / 100;
 
   return (
-    <div className="w-full h-full flex flex-col items-center justify-start overflow-auto p-4 sm:p-8 bg-slate-100/70 select-text">
+    <div className="w-full h-full flex flex-col items-center justify-start overflow-auto p-4 sm:p-8 bg-slate-100/70 select-text print:!p-0 print:!m-0 print:!bg-white print:!overflow-visible print:!block">
       {/* Scaled wrapper to handle dynamic zoom preview */}
       <div
         style={{
@@ -23,7 +23,7 @@ export const ResumePreview: React.FC<ResumePreviewProps> = ({ data, theme, zoom 
           transformOrigin: "top center",
           transition: "transform 0.15s ease-out",
         }}
-        className="my-auto pb-12"
+        className="resume-zoom-wrapper my-auto pb-12 print:!m-0 print:!p-0 print:!transform-none print:!block"
       >
         {/*
           A4 Resume Document:
@@ -33,7 +33,7 @@ export const ResumePreview: React.FC<ResumePreviewProps> = ({ data, theme, zoom 
         <div
           id="printable-resume"
           dir={dir}
-          className={`w-[210mm] min-h-[297mm] bg-white text-slate-900 shadow-xl shadow-slate-900/10 border border-slate-200/80 rounded-xs mx-auto overflow-hidden relative ${
+          className={`w-[210mm] min-h-[297mm] bg-white text-slate-900 shadow-xl shadow-slate-900/10 border border-slate-200/80 rounded-xs mx-auto overflow-hidden relative print:!border-none print:!shadow-none print:!m-0 print:!overflow-visible print:!w-[210mm] print:!min-h-[297mm] ${
             isRtl ? "text-start font-arabic" : "text-start"
           }`}
         >
