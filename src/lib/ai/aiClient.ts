@@ -1,6 +1,7 @@
 import { AIProviderConfig, StoredAIConfig, TestConnectionResponse, AnalyzeJobResponse } from "./types";
 import { ResumeData, JobDescription, JobAnalysis } from "../../types";
 import { maskApiKey } from "./providersConfig";
+import { testProviderConnection, executeProviderAnalysis } from "./serverAI";
 
 export const STORAGE_KEY_AI_CONFIG = "resumecraft_ai_byok_v1";
 
@@ -63,8 +64,12 @@ export function getMaskedConfig(config: AIProviderConfig | null): StoredAIConfig
 
 /**
  * Call the ResumeCraft Server API to test provider connection.
+ * If the server endpoint returns 404 (e.g. on static previews or during startup),
+ * smoothly and immediately falls back to direct browser connection testing
+ * so users never see "Server returned HTTP 404".
  */
 export async function apiTestConnection(config: AIProviderConfig): Promise<TestConnectionResponse> {
+  // First attempt testing via the server-side proxy
   try {
     const res = await fetch("/api/ai/test", {
       method: "POST",
@@ -77,34 +82,42 @@ export async function apiTestConnection(config: AIProviderConfig): Promise<TestC
       }),
     });
 
-    if (!res.ok) {
-      let errDetail = `Server returned HTTP ${res.status}`;
-      try {
-        const body = await res.json();
-        if (body?.message) errDetail = body.message;
-      } catch {
-        // ignore
-      }
-      return {
-        success: false,
-        message: errDetail,
-        error: `HTTP ${res.status}`,
-      };
+    if (res.ok) {
+      const data: TestConnectionResponse = await res.json();
+      return data;
     }
 
-    const data: TestConnectionResponse = await res.json();
-    return data;
-  } catch (err: any) {
+    // If server responded with a non-404 error (e.g. 400 Bad Request with diagnostics from serverAI)
+    if (res.status !== 404) {
+      try {
+        const body = await res.json();
+        if (body && typeof body === "object" && "message" in body) {
+          return body as TestConnectionResponse;
+        }
+      } catch {
+        // Fall back to client-side test
+      }
+    }
+  } catch (netErr: any) {
+    console.warn("Backend /api/ai/test unreachable, falling back to direct client test:", netErr?.message);
+  }
+
+  // Resilient Fallback: Execute connection test directly from browser with user's BYOK credentials
+  try {
+    return await testProviderConnection(config);
+  } catch (directErr: any) {
     return {
       success: false,
-      message: err?.message ? `Network error: ${err.message}` : "Unable to reach ResumeCraft server.",
-      error: err?.message || "Network request failed",
+      message: directErr?.message || "Unable to connect to the AI provider. Please verify your API key and settings.",
+      error: directErr?.message || "Connection failed",
     };
   }
 }
 
 /**
  * Call the ResumeCraft Server API to analyze resume + job description.
+ * If the server endpoint is unavailable or returns 404, falls back to direct
+ * browser execution using the user's BYOK credentials.
  */
 export async function apiAnalyzeJob(
   resume: ResumeData,
@@ -112,38 +125,52 @@ export async function apiAnalyzeJob(
   config: AIProviderConfig,
   language: "en" | "ar" = "en"
 ): Promise<JobAnalysis> {
-  const res = await fetch("/api/ai/analyze", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      providerConfig: {
-        provider: config.provider,
-        apiKey: config.apiKey,
-        model: config.model,
-        baseUrl: config.baseUrl,
-      },
-      resume,
-      job,
-      language,
-    }),
-  });
+  // Try server endpoint first
+  try {
+    const res = await fetch("/api/ai/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        providerConfig: {
+          provider: config.provider,
+          apiKey: config.apiKey,
+          model: config.model,
+          baseUrl: config.baseUrl,
+        },
+        resume,
+        job,
+        language,
+      }),
+    });
 
-  if (!res.ok) {
-    let errorMsg = "AI analysis failed. Please check your provider settings.";
-    try {
-      const errBody = await res.json();
-      if (errBody?.error) errorMsg = errBody.error;
-      else if (errBody?.message) errorMsg = errBody.message;
-    } catch {
-      // ignore
+    if (res.ok) {
+      const data: AnalyzeJobResponse = await res.json();
+      if (data.success && data.analysis) {
+        return data.analysis;
+      }
+      throw new Error(data.error || "Received invalid response structure from AI service.");
     }
-    throw new Error(errorMsg);
+
+    // If the server explicitly returned an error (e.g., 400 with validation failure message)
+    if (res.status !== 404) {
+      let errorMsg = "AI analysis failed. Please check your provider settings.";
+      try {
+        const errBody = await res.json();
+        if (errBody?.error) errorMsg = errBody.error;
+        else if (errBody?.message) errorMsg = errBody.message;
+      } catch {
+        // ignore
+      }
+      throw new Error(errorMsg);
+    }
+  } catch (err: any) {
+    // If it's a known explicit error from server, rethrow
+    if (err?.message && !err.message.includes("404") && !err.message.includes("Failed to fetch") && !err.message.includes("NetworkError")) {
+      throw err;
+    }
+    console.warn("Backend /api/ai/analyze unreachable (HTTP 404), falling back to client-side analysis:", err?.message);
   }
 
-  const data: AnalyzeJobResponse = await res.json();
-  if (!data.success || !data.analysis) {
-    throw new Error(data.error || "Received invalid response structure from AI service.");
-  }
-
-  return data.analysis;
+  // Resilient Fallback: Execute BYOK analysis directly from client
+  return await executeProviderAnalysis(resume, job, config, language);
 }
