@@ -40,6 +40,7 @@ interface NavbarProps {
   onExportJSON: () => void;
   onExportText: () => void;
   isExporting?: boolean;
+  exportStep?: "idle" | "preparing" | "generating" | "downloaded";
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -58,6 +59,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onExportJSON,
   onExportText,
   isExporting = false,
+  exportStep = "idle",
 }) => {
   const { t, isRtl } = useLanguage();
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
@@ -275,15 +277,35 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <button
                       type="button"
                       onClick={onExportPDF}
-                      disabled={isExporting}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-s-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs transition-colors disabled:opacity-75"
+                      disabled={isExporting || exportStep !== "idle"}
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-s-lg font-semibold text-xs transition-all disabled:opacity-85 ${
+                        exportStep === "downloaded"
+                          ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                          : "bg-indigo-600 hover:bg-indigo-700 text-white"
+                      }`}
                     >
-                      {isExporting ? (
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      {exportStep === "downloaded" ? (
+                        <Check className="w-3.5 h-3.5 text-white" />
+                      ) : isExporting || exportStep === "preparing" || exportStep === "generating" ? (
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin text-white" />
                       ) : (
                         <Download className="w-3.5 h-3.5" />
                       )}
-                      <span>{isExporting ? (isRtl ? "جارٍ التصدير..." : "Exporting...") : t.exportPdfBtn}</span>
+                      <span>
+                        {exportStep === "preparing"
+                          ? isRtl
+                            ? "جارٍ تجهيز المستند..."
+                            : "Preparing PDF..."
+                          : exportStep === "generating"
+                          ? isRtl
+                            ? "جارٍ إنشاء ملف PDF..."
+                            : "Generating PDF..."
+                          : exportStep === "downloaded"
+                          ? isRtl
+                            ? "تم تحميل PDF"
+                            : "PDF downloaded"
+                          : t.exportPdfBtn}
+                      </span>
                     </button>
 
                     <button

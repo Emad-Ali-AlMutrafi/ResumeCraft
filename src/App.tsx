@@ -26,7 +26,7 @@ import { AISettingsModal } from "./components/ai/AISettingsModal";
 import { ResumeImportModal } from "./components/resume/import/ResumeImportModal";
 import { ToastContainer, ToastMessage } from "./components/ui/Toast";
 import { useLanguage } from "./context/LanguageContext";
-import { exportResumeToPDF } from "./lib/export/pdfExport";
+import { exportResumeToPDF, ExportStep } from "./lib/export/pdfExport";
 
 const STORAGE_KEY_RESUME = "resumecraft_data_v1";
 const STORAGE_KEY_THEME = "resumecraft_theme_v1";
@@ -147,8 +147,9 @@ export default function App() {
   // Import Resume modal state
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
-  // PDF Export loading state
-  const [isExporting, setIsExporting] = useState(false);
+  // PDF Export progressive loading states: idle | preparing | generating | downloaded
+  const [exportStep, setExportStep] = useState<ExportStep>("idle");
+  const isExporting = exportStep !== "idle";
 
   // Toasts
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -261,59 +262,62 @@ export default function App() {
 
   // Action: Export PDF (Direct vector-quality PDF file download with jsPDF & html2canvas)
   const handleExportPDF = async () => {
-    if (isExporting) return;
-    setIsExporting(true);
+    // Prevent multiple simultaneous export operations
+    if (exportStep !== "idle") return;
 
     // If on landing page, ensure builder view is mounted so resume element exists
     if (currentView !== "builder") {
       setCurrentView("builder");
-      await new Promise((r) => setTimeout(r, 200));
+      await new Promise((r) => setTimeout(r, 250));
     }
 
-    addToast({
-      type: "info",
-      title: isRtl ? "جارٍ إنشاء ملف PDF..." : "Generating PDF document...",
-      description: isRtl
-        ? "تجهيز السيرة الذاتية بجودة A4 عالية الدقة للتحميل المباشر."
-        : "Rendering high-resolution A4 document for direct download.",
-    });
+    setExportStep("preparing");
 
     try {
       const result = await exportResumeToPDF({
         resumeData,
         isRtl,
+        onProgress: (step) => {
+          setExportStep(step);
+        },
       });
 
       if (result.success) {
+        setExportStep("downloaded");
         addToast({
           type: "success",
-          title: isRtl ? "تم تحميل ملف PDF بنجاح" : "PDF Downloaded Successfully",
+          title: isRtl ? "تم تحميل ملف PDF بنجاح" : "PDF downloaded",
           description: isRtl
             ? `تم حفظ ملف ${resumeData.personalInfo.fullName || "السيرة الذاتية"} في مجلد التنزيلات.`
             : `Saved ${resumeData.personalInfo.fullName || "Resume"} to your downloads folder.`,
         });
+
+        // Keep "PDF downloaded" state visible for 2.5 seconds before resetting to idle
+        setTimeout(() => {
+          setExportStep("idle");
+        }, 2500);
       } else {
+        setExportStep("idle");
         addToast({
           type: "error",
-          title: isRtl ? "تعذر التحميل المباشر" : "Direct Download Issue",
+          title: isRtl ? "تعذر إنشاء ملف PDF" : "PDF Export Issue",
           description:
             result.error ||
             (isRtl
-              ? "يمكنك استخدام زر الطباعة (طباعة / PDF) لحفظ المستند عبر المتصفح."
-              : "You can use the Print / PDF option to save directly from your browser."),
+              ? "تعذر إنشاء ملف PDF. يرجى المحاولة مرة أخرى أو استخدام خيار طباعة / PDF."
+              : "Couldn't generate the PDF. Please try again."),
         });
       }
     } catch (err) {
       console.error("PDF Export error:", err);
+      setExportStep("idle");
       addToast({
         type: "error",
-        title: isRtl ? "تعذر التحميل المباشر" : "Direct Download Failed",
+        title: isRtl ? "تعذر إنشاء ملف PDF" : "PDF Export Failed",
         description: isRtl
           ? "حدث خطأ أثناء إنشاء الملف، يرجى المحاولة مرة أخرى أو استخدام خيار الطباعة."
-          : "An error occurred while generating the PDF. Please try again or use the print option.",
+          : "Couldn't generate the PDF. Please try again.",
       });
-    } finally {
-      setIsExporting(false);
     }
   };
 
@@ -433,6 +437,7 @@ export default function App() {
         onExportJSON={handleExportJSON}
         onExportText={handleExportText}
         isExporting={isExporting}
+        exportStep={exportStep}
       />
 
       {/* Main View Router: Landing Page vs Interactive Builder */}
@@ -462,6 +467,7 @@ export default function App() {
             onOpenImportModal={() => setIsImportModalOpen(true)}
             onExportPDF={handleExportPDF}
             isExporting={isExporting}
+            exportStep={exportStep}
           />
         )}
       </main>

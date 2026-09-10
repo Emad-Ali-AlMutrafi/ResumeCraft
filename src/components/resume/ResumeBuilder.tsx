@@ -23,6 +23,7 @@ interface ResumeBuilderProps {
   onOpenImportModal?: () => void;
   onExportPDF?: () => void;
   isExporting?: boolean;
+  exportStep?: "idle" | "preparing" | "generating" | "downloaded";
 }
 
 export const ResumeBuilder: React.FC<ResumeBuilderProps> = ({
@@ -41,10 +42,18 @@ export const ResumeBuilder: React.FC<ResumeBuilderProps> = ({
   onOpenImportModal,
   onExportPDF,
   isExporting = false,
+  exportStep = "idle",
 }) => {
   const { t, isRtl } = useLanguage();
   // Mobile / Tablet segmented tab toggle: "edit" or "preview"
   const [mobileTab, setMobileTab] = useState<"edit" | "preview">("edit");
+
+  // Ensure preview is visible whenever export is active so DOM is unclipped & measurable
+  React.useEffect(() => {
+    if (isExporting && mobileTab !== "preview") {
+      setMobileTab("preview");
+    }
+  }, [isExporting, mobileTab]);
 
   return (
     <div className="flex-1 flex flex-col h-[calc(100vh-3.5rem)] overflow-hidden bg-slate-100 print:!h-auto print:!overflow-visible print:!bg-white">
@@ -153,7 +162,7 @@ export const ResumeBuilder: React.FC<ResumeBuilderProps> = ({
         <section
           aria-label="Resume Preview Canvas"
           className={`${
-            mobileTab === "preview" ? "flex" : "hidden"
+            mobileTab === "preview" || isExporting ? "flex" : "hidden"
           } lg:flex flex-col flex-1 h-full bg-slate-200/50 overflow-hidden relative print:!flex print:!w-full print:!h-auto print:!overflow-visible print:!bg-white print:!p-0 print:!m-0`}
         >
           {/* Floating Toolbar positioned neatly above the document workspace */}
@@ -167,6 +176,7 @@ export const ResumeBuilder: React.FC<ResumeBuilderProps> = ({
               onLoadArabicData={onLoadArabicData}
               onExportPDF={onExportPDF}
               isExporting={isExporting}
+              exportStep={exportStep}
               onOpenImport={onOpenImportModal}
             />
           </div>

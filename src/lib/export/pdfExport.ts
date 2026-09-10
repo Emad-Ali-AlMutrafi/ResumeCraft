@@ -2,11 +2,14 @@ import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 import { ResumeData } from "../../types";
 
+export type ExportStep = "idle" | "preparing" | "generating" | "downloaded";
+
 export interface PDFExportOptions {
   resumeData: ResumeData;
   elementId?: string;
   filename?: string;
   isRtl?: boolean;
+  onProgress?: (step: "preparing" | "generating" | "downloaded") => void;
 }
 
 /**
@@ -21,11 +24,51 @@ function sanitizeFilename(name: string, fallback = "Resume"): string {
 }
 
 /**
- * Exports the resume element directly to an A4 PDF file and initiates download.
- * Handles:
- * - Unscaled DOM capture even when zoomed or hidden on mobile tab
- * - Awaited font rendering for Arabic and English typography
- * - Multi-page pagination when content overflows single A4 page
+ * Checks if an HTML canvas is completely blank (all white or all transparent)
+ * to avoid generating or downloading empty PDF documents.
+ */
+function isCanvasBlank(canvas: HTMLCanvasElement): boolean {
+  if (!canvas || canvas.width === 0 || canvas.height === 0) return true;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return true;
+
+  try {
+    // Inspect a 300x300 pixel sample where resume header/content must be present
+    const sampleWidth = Math.min(canvas.width, 300);
+    const sampleHeight = Math.min(canvas.height, 300);
+    const imgData = ctx.getImageData(0, 0, sampleWidth, sampleHeight);
+    const data = imgData.data;
+
+    let visibleContentPixels = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      const a = data[i + 3];
+
+      // Non-white, non-transparent pixels (text, lines, icons, accents)
+      if (a > 30 && (r < 240 || g < 240 || b < 240)) {
+        visibleContentPixels++;
+        if (visibleContentPixels > 15) {
+          return false; // Found legitimate content
+        }
+      }
+    }
+    return visibleContentPixels <= 15;
+  } catch {
+    // If security policy restricts pixel reading, assume canvas is valid
+    return false;
+  }
+}
+
+/**
+ * Exports the live resume DOM element directly to an A4 PDF file and triggers download.
+ * Features:
+ * - Direct capture of the live A4 template renderer (no disconnected clone/staging area)
+ * - Dynamic zoom neutralization during capture (unaffected by 50% - 150% preview zoom)
+ * - Safe font & image waiting for Arabic & English ligatures
+ * - Pixel-by-pixel blank canvas check to guarantee no empty PDFs are generated
+ * - Multi-page pagination when content exceeds single A4 page height
  * - High-DPI 2x rasterization for crisp vector-like output
  */
 export async function exportResumeToPDF({
@@ -33,13 +76,16 @@ export async function exportResumeToPDF({
   elementId = "printable-resume",
   filename,
   isRtl = false,
+  onProgress,
 }: PDFExportOptions): Promise<{ success: boolean; error?: string }> {
   // 1. Locate the source resume element
   const sourceElement = document.getElementById(elementId);
   if (!sourceElement) {
     return {
       success: false,
-      error: "Resume preview element not found. Please ensure the builder is open.",
+      error: isRtl
+        ? "تعذر العثور على عنصر السيرة الذاتية. يرجى التأكد من فتح نافذة المعاينة."
+        : "Unable to export the resume. Please try again.",
     };
   }
 
@@ -53,7 +99,26 @@ export async function exportResumeToPDF({
       : "ResumeCraft");
   const finalFilename = `${sanitizeFilename(baseName)}.pdf`;
 
-  // 2. Wait for fonts to be ready so Arabic & English text render with exact ligatures
+  // 2. Ensure the element is rendered and has non-zero width & height
+  let rect = sourceElement.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0 || sourceElement.offsetWidth === 0) {
+    // Wait briefly in case tab or layout transition is completing
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    rect = sourceElement.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0 || sourceElement.offsetWidth === 0) {
+      return {
+        success: false,
+        error: isRtl
+          ? "يرجى التبديل إلى تبويب المعاينة قبل تحميل ملف PDF."
+          : "Unable to export the resume. Please ensure the preview is visible and try again.",
+      };
+    }
+  }
+
+  // Step: Preparing PDF
+  onProgress?.("preparing");
+
+  // 3. Wait for typography fonts to finish loading (essential for Arabic ligatures)
   try {
     if (document.fonts && document.fonts.ready) {
       await document.fonts.ready;
@@ -62,87 +127,92 @@ export async function exportResumeToPDF({
     // Non-blocking fallback
   }
 
-  // 3. Create an isolated off-screen staging container
-  // Positioned at (0, 0) with deep negative z-index behind the page body
-  // This keeps it within valid rendering viewport coordinates (x: 0, y: 0) for html2canvas
-  // while remaining completely invisible to the user.
-  const stage = document.createElement("div");
-  stage.id = "resume-export-staging-area";
-  stage.className = "no-print";
-  stage.setAttribute("dir", isRtl ? "rtl" : "ltr");
-  stage.style.position = "fixed";
-  stage.style.left = "0";
-  stage.style.top = "0";
-  stage.style.width = "794px"; // 210mm at 96 DPI
-  stage.style.minHeight = "1123px"; // 297mm at 96 DPI
-  stage.style.background = "#ffffff";
-  stage.style.zIndex = "-999999";
-  stage.style.opacity = "1";
-  stage.style.pointerEvents = "none";
-  stage.style.display = "block";
-  stage.style.visibility = "visible";
-  stage.style.margin = "0";
-  stage.style.padding = "0";
-  stage.style.transform = "none";
+  // 4. Wait for all embedded images to be completely loaded
+  const images = Array.from(sourceElement.querySelectorAll("img"));
+  if (images.length > 0) {
+    await Promise.all(
+      images.map(
+        (img) =>
+          new Promise((resolve) => {
+            if (img.complete) resolve(true);
+            else {
+              img.onload = () => resolve(true);
+              img.onerror = () => resolve(true);
+            }
+          })
+      )
+    );
+  }
 
-  // Clone source DOM and force unscaled standard A4 geometry
-  const clone = sourceElement.cloneNode(true) as HTMLElement;
-  clone.style.transform = "none";
-  clone.style.margin = "0";
-  clone.style.boxShadow = "none";
-  clone.style.border = "none";
-  clone.style.borderRadius = "0";
-  clone.style.width = "794px";
-  clone.style.maxWidth = "794px";
-  clone.style.minHeight = "1123px";
-  clone.style.display = "block";
-  clone.style.visibility = "visible";
-  clone.style.background = "#ffffff";
+  // 5. Layout stabilization & zoom scale neutralization
+  const zoomWrapper = (sourceElement.closest(".resume-zoom-wrapper") || sourceElement.parentElement) as HTMLElement | null;
+  const scrollContainer = (sourceElement.closest(".overflow-auto") || sourceElement.parentElement) as HTMLElement | null;
 
-  stage.appendChild(clone);
-  document.body.appendChild(stage);
+  const originalTransform = zoomWrapper ? zoomWrapper.style.transform : "";
+  const originalTransformOrigin = zoomWrapper ? zoomWrapper.style.transformOrigin : "";
+  const originalTransition = zoomWrapper ? zoomWrapper.style.transition : "";
+  const originalScrollTop = scrollContainer ? scrollContainer.scrollTop : 0;
+  const originalScrollLeft = scrollContainer ? scrollContainer.scrollLeft : 0;
+  const originalWindowScrollY = window.scrollY;
+  const originalWindowScrollX = window.scrollX;
 
   try {
-    // Wait for embedded images (avatars, logos) if any
-    const images = Array.from(clone.querySelectorAll("img"));
-    if (images.length > 0) {
-      await Promise.all(
-        images.map(
-          (img) =>
-            new Promise((resolve) => {
-              if (img.complete) resolve(true);
-              else {
-                img.onload = () => resolve(true);
-                img.onerror = () => resolve(true);
-              }
-            })
-        )
-      );
+    // Temporarily reset CSS scale transform on the live DOM so html2canvas renders true 1:1 A4
+    if (zoomWrapper) {
+      zoomWrapper.style.transition = "none";
+      zoomWrapper.style.transform = "none";
+      zoomWrapper.style.transformOrigin = "top center";
     }
+    if (scrollContainer) {
+      scrollContainer.scrollTop = 0;
+      scrollContainer.scrollLeft = 0;
+    }
+    window.scrollTo(0, 0);
 
-    // Reflow pause to allow complete layout calculation in stage
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    // Give browser a short tick to reflow unscaled geometry
+    await new Promise((resolve) => setTimeout(resolve, 150));
 
-    const totalHeight = Math.max(clone.scrollHeight, clone.offsetHeight, 1123);
+    // Step: Generating PDF
+    onProgress?.("generating");
 
-    // 4. Capture with html2canvas at 2x resolution
-    const canvas = await html2canvas(clone, {
-      scale: 2, // 2x gives 1588px width for sharp text and icons
+    // 6. Capture live resume element with html2canvas at 2x resolution
+    const canvas = await html2canvas(sourceElement, {
+      scale: 2, // 2x gives 1588px width for sharp text and crisp lines
       useCORS: true,
       allowTaint: true,
-      logging: false,
       backgroundColor: "#ffffff",
+      logging: false,
       scrollX: 0,
       scrollY: 0,
-      x: 0,
-      y: 0,
-      width: 794,
-      height: totalHeight,
-      windowWidth: 1200,
+      onclone: (clonedDoc) => {
+        const clonedResume = clonedDoc.getElementById(elementId);
+        if (clonedResume) {
+          clonedResume.style.boxShadow = "none";
+          clonedResume.style.border = "none";
+          clonedResume.style.borderRadius = "0";
+          clonedResume.style.transform = "none";
+          clonedResume.style.overflow = "visible";
+        }
+        const clonedZoomWrapper = (clonedDoc.querySelector(".resume-zoom-wrapper") || clonedDoc.getElementById(elementId)?.parentElement) as HTMLElement | null;
+        if (clonedZoomWrapper) {
+          clonedZoomWrapper.style.transform = "none";
+          clonedZoomWrapper.style.transition = "none";
+        }
+      },
     });
 
-    // 5. Build A4 PDF with jsPDF
-    const imgData = canvas.toDataURL("image/jpeg", 0.98);
+    // 7. Verify that the canvas is NOT blank
+    if (isCanvasBlank(canvas)) {
+      console.error("PDF Export error: html2canvas produced an empty canvas.");
+      return {
+        success: false,
+        error: isRtl
+          ? "تعذر التقاط محتوى السيرة الذاتية. يرجى المحاولة مرة أخرى أو استخدام خيار طباعة / PDF."
+          : "Couldn't generate the PDF. Please try again.",
+      };
+    }
+
+    // 8. Construct A4 PDF with jsPDF
     const pdf = new jsPDF({
       orientation: "portrait",
       unit: "mm",
@@ -152,66 +222,81 @@ export async function exportResumeToPDF({
 
     const pageWidthMM = 210;
     const pageHeightMM = 297;
-    const contentHeightMM = (canvas.height * pageWidthMM) / canvas.width;
+    const pxPerMM = canvas.width / pageWidthMM;
+    const pageCanvasHeight = Math.round(pageHeightMM * pxPerMM);
 
-    if (contentHeightMM <= pageHeightMM + 2) {
-      // Single A4 Page document
-      pdf.addImage(
-        imgData,
-        "JPEG",
-        0,
-        0,
-        pageWidthMM,
-        contentHeightMM,
-        undefined,
-        "FAST"
-      );
+    if (canvas.height <= pageCanvasHeight + 25) {
+      // Single A4 page document
+      const imgData = canvas.toDataURL("image/jpeg", 0.95);
+      const contentHeightMM = canvas.height / pxPerMM;
+      pdf.addImage(imgData, "JPEG", 0, 0, pageWidthMM, contentHeightMM, undefined, "FAST");
     } else {
-      // Multi-page document handling
-      let heightLeft = contentHeightMM;
-      let position = 0;
+      // Multi-page document: slice canvas cleanly into standard A4 pages
+      let renderedPx = 0;
+      let pageNum = 0;
 
-      pdf.addImage(
-        imgData,
-        "JPEG",
-        0,
-        position,
-        pageWidthMM,
-        contentHeightMM,
-        undefined,
-        "FAST"
-      );
-      heightLeft -= pageHeightMM;
+      while (renderedPx < canvas.height) {
+        const slicePx = Math.min(pageCanvasHeight, canvas.height - renderedPx);
 
-      while (heightLeft > 3) {
-        position -= pageHeightMM;
-        pdf.addPage();
-        pdf.addImage(
-          imgData,
-          "JPEG",
-          0,
-          position,
-          pageWidthMM,
-          contentHeightMM,
-          undefined,
-          "FAST"
-        );
-        heightLeft -= pageHeightMM;
+        const pageCanvas = document.createElement("canvas");
+        pageCanvas.width = canvas.width;
+        pageCanvas.height = pageCanvasHeight;
+        const pageCtx = pageCanvas.getContext("2d");
+
+        if (pageCtx) {
+          pageCtx.fillStyle = "#ffffff";
+          pageCtx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+          pageCtx.drawImage(
+            canvas,
+            0,
+            renderedPx,
+            canvas.width,
+            slicePx,
+            0,
+            0,
+            canvas.width,
+            slicePx
+          );
+        }
+
+        if (pageNum > 0) {
+          pdf.addPage();
+        }
+
+        const pageImg = pageCanvas.toDataURL("image/jpeg", 0.95);
+        pdf.addImage(pageImg, "JPEG", 0, 0, pageWidthMM, pageHeightMM, undefined, "FAST");
+
+        renderedPx += slicePx;
+        pageNum++;
       }
     }
 
-    // 6. Trigger native direct file download
+    // 9. Save file & trigger native download
     pdf.save(finalFilename);
+
+    // Step: Downloaded
+    onProgress?.("downloaded");
 
     return { success: true };
   } catch (err: unknown) {
-    console.error("PDF generation failed:", err);
-    const message = err instanceof Error ? err.message : "Failed to generate PDF";
-    return { success: false, error: message };
+    console.error("PDF generation exception:", err);
+    return {
+      success: false,
+      error: isRtl
+        ? "حدث خطأ أثناء إنشاء ملف PDF. يرجى المحاولة مرة أخرى أو استخدام خيار الطباعة."
+        : "Couldn't generate the PDF. Please try again.",
+    };
   } finally {
-    // Cleanup temporary offscreen DOM
-    if (document.body.contains(stage)) {
-      document.body.removeChild(stage);
+    // 10. Restore original zoom scale and scroll positions
+    if (zoomWrapper) {
+      zoomWrapper.style.transform = originalTransform;
+      zoomWrapper.style.transformOrigin = originalTransformOrigin;
+      zoomWrapper.style.transition = originalTransition;
     }
+    if (scrollContainer) {
+      scrollContainer.scrollTop = originalScrollTop;
+      scrollContainer.scrollLeft = originalScrollLeft;
+    }
+    window.scrollTo(originalWindowScrollX, originalWindowScrollY);
   }
 }

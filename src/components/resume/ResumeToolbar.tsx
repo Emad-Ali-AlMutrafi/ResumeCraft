@@ -21,6 +21,7 @@ interface ResumeToolbarProps {
   onLoadArabicData?: () => void;
   onExportPDF?: () => void;
   isExporting?: boolean;
+  exportStep?: "idle" | "preparing" | "generating" | "downloaded";
   onOpenImport?: () => void;
 }
 
@@ -33,6 +34,7 @@ export const ResumeToolbar: React.FC<ResumeToolbarProps> = ({
   onLoadArabicData,
   onExportPDF,
   isExporting = false,
+  exportStep = "idle",
   onOpenImport,
 }) => {
   const { t, isRtl } = useLanguage();
@@ -192,20 +194,34 @@ export const ResumeToolbar: React.FC<ResumeToolbarProps> = ({
           <button
             type="button"
             onClick={onExportPDF}
-            disabled={isExporting}
+            disabled={isExporting || exportStep !== "idle"}
             title={t.exportPdfBtn}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-70 rounded-md shadow-2xs transition-colors"
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-white rounded-md shadow-2xs transition-all disabled:opacity-85 ${
+              exportStep === "downloaded"
+                ? "bg-emerald-600 hover:bg-emerald-700"
+                : "bg-indigo-600 hover:bg-indigo-700"
+            }`}
           >
-            {isExporting ? (
-              <RefreshCw className="w-3 h-3 animate-spin" />
+            {exportStep === "downloaded" ? (
+              <Check className="w-3 h-3 text-white" />
+            ) : isExporting || exportStep === "preparing" || exportStep === "generating" ? (
+              <RefreshCw className="w-3 h-3 animate-spin text-white" />
             ) : (
               <Download className="w-3 h-3" />
             )}
             <span className="hidden sm:inline">
-              {isExporting
+              {exportStep === "preparing"
                 ? isRtl
-                  ? "جارٍ التحميل..."
-                  : "Exporting..."
+                  ? "جارٍ التجهيز..."
+                  : "Preparing PDF..."
+                : exportStep === "generating"
+                ? isRtl
+                  ? "جارٍ الإنشاء..."
+                  : "Generating PDF..."
+                : exportStep === "downloaded"
+                ? isRtl
+                  ? "تم التحميل"
+                  : "PDF downloaded"
                 : t.exportPdfBtn}
             </span>
           </button>
