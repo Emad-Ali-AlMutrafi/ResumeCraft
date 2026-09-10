@@ -25,9 +25,9 @@ export function normalizeOpenAICompatibleEndpoint(
   // Auto-correct if user pasted OpenRouter dashboard/settings web URL
   if (cleanBase.includes("openrouter.ai")) {
     cleanBase = "https://openrouter.ai/api/v1";
-    let normalizedModel = model || "deepseek/deepseek-chat";
+    let normalizedModel = model || "deepseek/deepseek-chat:free";
     if (normalizedModel === "deepseek-chat") {
-      normalizedModel = "deepseek/deepseek-chat";
+      normalizedModel = "deepseek/deepseek-chat:free";
     }
     return {
       endpoint: `${cleanBase}/chat/completions`,
@@ -118,15 +118,32 @@ export async function testProviderConnection(config: AIProviderConfig): Promise<
         }
 
         if (response.status === 401 || response.status === 403) {
+          const trimmedKey = apiKey.trim();
+          let helpfulMsg = `Authentication failed. The provided API key is invalid or unauthorized (${errDesc}).`;
+
+          if (endpoint.includes("openrouter.ai")) {
+            if (trimmedKey.startsWith("sk-") && !trimmedKey.startsWith("sk-or-v1-")) {
+              helpfulMsg = `OpenRouter authentication failed (${errDesc}). Your key starts with "sk-", which looks like a direct DeepSeek or OpenAI key rather than an OpenRouter key. If your key is from platform.deepseek.com, click the "DeepSeek" preset above to use https://api.deepseek.com.`;
+            } else if (!trimmedKey.startsWith("sk-or-v1-")) {
+              helpfulMsg = `OpenRouter authentication failed (${errDesc}). OpenRouter keys start with "sk-or-v1-". Please verify your key at https://openrouter.ai/keys.`;
+            } else {
+              helpfulMsg = `OpenRouter authentication failed (${errDesc}). OpenRouter did not recognize this key. Please verify that the entire key was copied from https://openrouter.ai/keys and has not been deleted.`;
+            }
+          }
+
           return {
             success: false,
-            message: `Authentication failed. The provided API key is invalid or unauthorized (${errDesc}).`,
+            message: helpfulMsg,
             latencyMs,
           };
         } else if (response.status === 402) {
+          let creditMsg = `Insufficient credits: ${errDesc}. Please check your account balance.`;
+          if (endpoint.includes("openrouter.ai")) {
+            creditMsg = `Insufficient credits on OpenRouter. This model requires a paid balance. Tip: Switch to "DeepSeek V3 [Free]" (deepseek/deepseek-chat:free) which requires no credits, or add funds at https://openrouter.ai/credits.`;
+          }
           return {
             success: false,
-            message: `Insufficient credits or quota exceeded: ${errDesc}. Please check your provider account balance.`,
+            message: creditMsg,
             latencyMs,
           };
         } else if (response.status === 404) {
@@ -276,7 +293,7 @@ export async function testProviderConnection(config: AIProviderConfig): Promise<
       success: false,
       message: isTimeout
         ? "Connection timed out. Check your network or base URL."
-        : "Unable to connect to this provider. Check your API key, model, and configuration.",
+        : `Connection failed: ${err?.message || "Check your network and endpoint configuration"}`,
       latencyMs,
     };
   }

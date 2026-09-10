@@ -78,7 +78,7 @@ export async function apiTestConnection(config: AIProviderConfig): Promise<TestC
     });
 
     if (!res.ok) {
-      let errDetail = "Unable to connect to this provider. Check your API key, model, and configuration.";
+      let errDetail = `Server returned HTTP ${res.status}`;
       try {
         const body = await res.json();
         if (body?.message) errDetail = body.message;
@@ -97,7 +97,7 @@ export async function apiTestConnection(config: AIProviderConfig): Promise<TestC
   } catch (err: any) {
     return {
       success: false,
-      message: "Unable to connect to this provider. Check your API key, model, and configuration.",
+      message: err?.message ? `Network error: ${err.message}` : "Unable to reach ResumeCraft server.",
       error: err?.message || "Network request failed",
     };
   }

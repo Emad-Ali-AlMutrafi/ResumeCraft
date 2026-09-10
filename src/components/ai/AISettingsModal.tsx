@@ -121,7 +121,8 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
 
   // Handler: Test Connection
   const handleTestConnection = async () => {
-    if (!apiKey.trim()) {
+    const cleanKey = apiKey.trim().replace(/^["']|["']$/g, "");
+    if (!cleanKey) {
       setTestResult({
         success: false,
         message: isRtl ? "يرجى إدخال مفتاح API أولاً." : "Please enter an API key first.",
@@ -141,14 +142,14 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
       cleanBaseUrl = "https://openrouter.ai/api/v1";
       setBaseUrl(cleanBaseUrl);
       if (cleanModel === "deepseek-chat") {
-        cleanModel = "deepseek/deepseek-chat";
+        cleanModel = "deepseek/deepseek-chat:free";
         setModel(cleanModel);
       }
     }
 
     const config: AIProviderConfig = {
       provider: selectedProvider,
-      apiKey: apiKey.trim(),
+      apiKey: cleanKey,
       model: cleanModel || currentProviderMeta.defaultModel,
       baseUrl: selectedProvider === "custom" ? cleanBaseUrl : undefined,
     };
@@ -174,12 +175,12 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
           latencyMs: result.latencyMs,
         });
       }
-    } catch {
+    } catch (err: any) {
       setIsTesting(false);
       setConnectionStatus("error");
       setTestResult({
         success: false,
-        message: t.aiTestFailedMsg,
+        message: err?.message ? `Error: ${err.message}` : t.aiTestFailedMsg,
       });
     }
   };
@@ -206,9 +207,10 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
       }
     }
 
+    const cleanKey = apiKey.trim().replace(/^["']|["']$/g, "");
     const configToSave: AIProviderConfig = {
       provider: selectedProvider,
-      apiKey: apiKey.trim(),
+      apiKey: cleanKey,
       model: cleanModel || currentProviderMeta.defaultModel,
       baseUrl: selectedProvider === "custom" ? cleanBaseUrl : undefined,
       lastStatus: connectionStatus === "testing" ? "connected" : connectionStatus,
@@ -339,6 +341,66 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                 </a>
               </div>
             )}
+
+            {/* Key format hint & mismatch detection */}
+            {selectedProvider === "custom" && apiKey.trim() && (
+              <div className="mt-2 space-y-1.5">
+                {apiKey.trim().startsWith("sk-") &&
+                  !apiKey.trim().startsWith("sk-or-v1-") &&
+                  baseUrl.includes("openrouter.ai") && (
+                    <div className="p-2 bg-amber-50 border border-amber-200 rounded-lg flex items-start gap-2 text-[11px] text-amber-800">
+                      <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                      <div className="flex-1">
+                        <span>
+                          {isRtl
+                            ? "ملاحظة: مفتاحك يبدأ بـ 'sk-' مما يشير إلى أنه مفتاح DeepSeek مباشر أو OpenAI، بينما الرابط الحالي هو OpenRouter."
+                            : "Notice: Your key starts with 'sk-', which is typical for direct DeepSeek or OpenAI accounts, while your URL is set to OpenRouter."}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBaseUrl("https://api.deepseek.com");
+                            setModel("deepseek-chat");
+                            setTestResult(null);
+                          }}
+                          className="mt-0.5 block font-semibold text-indigo-700 hover:text-indigo-900 underline"
+                        >
+                          {isRtl
+                            ? "انقر هنا للتبديل إلى عنوان DeepSeek المباشر (https://api.deepseek.com)"
+                            : "Click to switch to DeepSeek Direct (https://api.deepseek.com)"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                {apiKey.trim().startsWith("sk-or-v1-") &&
+                  !baseUrl.includes("openrouter.ai") && (
+                    <div className="p-2 bg-amber-50 border border-amber-200 rounded-lg flex items-start gap-2 text-[11px] text-amber-800">
+                      <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                      <div className="flex-1">
+                        <span>
+                          {isRtl
+                            ? "ملاحظة: مفتاحك يبدأ بـ 'sk-or-v1-' (مفتاح OpenRouter)، بينما الرابط الحالي مختلف."
+                            : "Notice: Your key starts with 'sk-or-v1-' (OpenRouter key), but your URL is not OpenRouter."}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBaseUrl("https://openrouter.ai/api/v1");
+                            setModel("deepseek/deepseek-chat:free");
+                            setTestResult(null);
+                          }}
+                          className="mt-0.5 block font-semibold text-indigo-700 hover:text-indigo-900 underline"
+                        >
+                          {isRtl
+                            ? "انقر هنا لضبط رابط OpenRouter (https://openrouter.ai/api/v1)"
+                            : "Click to switch to OpenRouter (https://openrouter.ai/api/v1)"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+              </div>
+            )}
           </section>
 
           {/* 3. Base URL (Only for Custom / OpenAI-Compatible) */}
@@ -357,12 +419,17 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
               <div className="flex flex-wrap gap-1.5">
                 {[
                   {
-                    name: "OpenRouter",
+                    name: "OpenRouter (Free)",
+                    url: "https://openrouter.ai/api/v1",
+                    model: "deepseek/deepseek-chat:free",
+                  },
+                  {
+                    name: "OpenRouter (Paid)",
                     url: "https://openrouter.ai/api/v1",
                     model: "deepseek/deepseek-chat",
                   },
                   {
-                    name: "DeepSeek",
+                    name: "DeepSeek Direct",
                     url: "https://api.deepseek.com",
                     model: "deepseek-chat",
                   },
@@ -386,7 +453,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                       setTestResult(null);
                     }}
                     className={`px-2 py-0.5 text-[10px] font-medium rounded-md border transition-colors ${
-                      baseUrl === preset.url
+                      baseUrl === preset.url && (model === preset.model || !preset.model)
                         ? "bg-indigo-50 border-indigo-300 text-indigo-700 font-semibold"
                         : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600"
                     }`}

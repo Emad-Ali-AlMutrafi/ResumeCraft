@@ -42,7 +42,7 @@ async function startServer() {
       console.error("Error testing AI connection:", err?.message);
       res.status(500).json({
         success: false,
-        message: "Unable to connect to this provider. Check your API key, model, and configuration.",
+        message: err?.message || "Internal server error while testing AI provider.",
       });
     }
   });

@@ -60,8 +60,10 @@ export const TestConnectionButton: React.FC<TestConnectionButtonProps> = ({
           )}
 
           <div className="flex-1">
-            <div className="font-semibold">
-              {testResult.success ? t.aiTestSuccessMsg : t.aiTestFailedMsg}
+            <div className="font-semibold text-xs">
+              {testResult.success
+                ? (t.aiTestSuccessMsg || (isRtl ? "تم الاتصال بنجاح" : "Connection Successful"))
+                : (isRtl ? "فشل الاتصال" : "Connection Failed")}
             </div>
             {testResult.latencyMs !== undefined && testResult.success && (
               <div className="text-[11px] text-emerald-600 mt-0.5">
@@ -70,8 +72,8 @@ export const TestConnectionButton: React.FC<TestConnectionButtonProps> = ({
                   : `Response latency: ${testResult.latencyMs}ms`}
               </div>
             )}
-            {!testResult.success && testResult.message && testResult.message !== t.aiTestFailedMsg && (
-              <div className="text-[11px] text-rose-600 mt-0.5 font-normal">
+            {!testResult.success && testResult.message && (
+              <div className="text-[11.5px] text-rose-700 mt-1 font-normal leading-relaxed">
                 {testResult.message}
               </div>
             )}
