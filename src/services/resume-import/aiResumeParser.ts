@@ -1,4 +1,5 @@
 import { AIProviderConfig } from "../../lib/ai/types";
+import { normalizeOpenAICompatibleEndpoint } from "../../lib/ai/serverAI";
 
 /**
  * Constructs the system prompt for high-fidelity resume extraction.
@@ -151,11 +152,13 @@ export async function parseResumeWithAI(
   let rawJson = "";
 
   if (provider === "openai" || provider === "custom") {
-    const endpoint = provider === "openai"
-      ? "https://api.openai.com/v1/chat/completions"
-      : `${(baseUrl || "https://api.openai.com/v1").replace(/\/+$/, "")}/chat/completions`;
+    const { endpoint, normalizedModel, extraHeaders } = normalizeOpenAICompatibleEndpoint(
+      baseUrl,
+      model,
+      provider
+    );
 
-    const targetModel = model || (provider === "openai" ? "gpt-4o" : "llama-3.3-70b-versatile");
+    const targetModel = normalizedModel;
     const requestBody: any = {
       model: targetModel,
       messages: [
@@ -174,6 +177,7 @@ export async function parseResumeWithAI(
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey.trim()}`,
+        ...extraHeaders,
       },
       body: JSON.stringify(requestBody),
       signal: AbortSignal.timeout(60000),

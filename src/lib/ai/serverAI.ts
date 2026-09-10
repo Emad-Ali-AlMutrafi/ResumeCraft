@@ -3,6 +3,65 @@ import { ResumeData, JobDescription } from "../../types";
 import { buildAnalysisSystemPrompt, buildAnalysisUserPrompt, validateAndSanitizeJobAnalysis } from "./aiPrompt";
 
 /**
+ * Normalizes OpenAI-compatible base URLs and model identifiers.
+ * Automatically corrects common mistakes like pasting the OpenRouter dashboard URL
+ * or missing the vendor prefix on OpenRouter models.
+ */
+export function normalizeOpenAICompatibleEndpoint(
+  baseUrl: string | undefined,
+  model: string | undefined,
+  provider: "openai" | "custom"
+): { endpoint: string; normalizedModel: string; extraHeaders: Record<string, string> } {
+  if (provider === "openai") {
+    return {
+      endpoint: "https://api.openai.com/v1/chat/completions",
+      normalizedModel: model || "gpt-4o-mini",
+      extraHeaders: {},
+    };
+  }
+
+  let cleanBase = (baseUrl || "https://openrouter.ai/api/v1").trim().replace(/\/+$/, "");
+
+  // Auto-correct if user pasted OpenRouter dashboard/settings web URL
+  if (cleanBase.includes("openrouter.ai")) {
+    cleanBase = "https://openrouter.ai/api/v1";
+    let normalizedModel = model || "deepseek/deepseek-chat";
+    if (normalizedModel === "deepseek-chat") {
+      normalizedModel = "deepseek/deepseek-chat";
+    }
+    return {
+      endpoint: `${cleanBase}/chat/completions`,
+      normalizedModel,
+      extraHeaders: {
+        "HTTP-Referer": "https://resumecraft.app",
+        "X-Title": "ResumeCraft",
+      },
+    };
+  }
+
+  // Auto-correct DeepSeek direct API
+  if (cleanBase.includes("api.deepseek.com")) {
+    cleanBase = cleanBase.replace(/\/v1$/, "");
+    let normalizedModel = model || "deepseek-chat";
+    if (normalizedModel.startsWith("deepseek/")) {
+      normalizedModel = normalizedModel.replace(/^deepseek\//, "");
+    }
+    return {
+      endpoint: `${cleanBase}/chat/completions`,
+      normalizedModel,
+      extraHeaders: {},
+    };
+  }
+
+  const endpoint = cleanBase.endsWith("/chat/completions") ? cleanBase : `${cleanBase}/chat/completions`;
+  return {
+    endpoint,
+    normalizedModel: model || "llama-3.3-70b-versatile",
+    extraHeaders: {},
+  };
+}
+
+/**
  * Execute a test connection against the requested provider.
  * Never leaks raw credentials or sensitive stack traces in errors.
  */
@@ -21,23 +80,26 @@ export async function testProviderConnection(config: AIProviderConfig): Promise<
 
   try {
     if (provider === "openai" || provider === "custom") {
-      const endpoint = provider === "openai"
-        ? "https://api.openai.com/v1/chat/completions"
-        : `${(baseUrl || "https://api.openai.com/v1").replace(/\/+$/, "")}/chat/completions`;
+      const { endpoint, normalizedModel, extraHeaders } = normalizeOpenAICompatibleEndpoint(
+        baseUrl,
+        model,
+        provider
+      );
 
       const response = await fetch(endpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${apiKey.trim()}`,
+          ...extraHeaders,
         },
         body: JSON.stringify({
-          model: model || (provider === "openai" ? "gpt-4o-mini" : "llama-3.3-70b-versatile"),
+          model: normalizedModel,
           messages: [{ role: "user", content: "Ping: Respond with OK" }],
           max_tokens: 5,
           temperature: 0,
         }),
-        signal: AbortSignal.timeout(12000),
+        signal: AbortSignal.timeout(14000),
       });
 
       const latencyMs = Date.now() - startTime;
@@ -47,7 +109,9 @@ export async function testProviderConnection(config: AIProviderConfig): Promise<
         try {
           const errBody = await response.json();
           if (errBody?.error?.message) {
-            errDesc = String(errBody.error.message).slice(0, 150);
+            errDesc = String(errBody.error.message).slice(0, 180);
+          } else if (errBody?.message) {
+            errDesc = String(errBody.message).slice(0, 180);
           }
         } catch {
           // ignore
@@ -56,13 +120,19 @@ export async function testProviderConnection(config: AIProviderConfig): Promise<
         if (response.status === 401 || response.status === 403) {
           return {
             success: false,
-            message: "Authentication failed. The provided API key is invalid or unauthorized.",
+            message: `Authentication failed. The provided API key is invalid or unauthorized (${errDesc}).`,
+            latencyMs,
+          };
+        } else if (response.status === 402) {
+          return {
+            success: false,
+            message: `Insufficient credits or quota exceeded: ${errDesc}. Please check your provider account balance.`,
             latencyMs,
           };
         } else if (response.status === 404) {
           return {
             success: false,
-            message: `Model '${model}' not found or endpoint URL is incorrect.`,
+            message: `Model '${normalizedModel}' not found or endpoint URL is incorrect (${errDesc}).`,
             latencyMs,
           };
         }
@@ -77,7 +147,7 @@ export async function testProviderConnection(config: AIProviderConfig): Promise<
       return {
         success: true,
         message: "Connection successful",
-        modelUsed: model,
+        modelUsed: normalizedModel,
         latencyMs,
       };
     } else if (provider === "gemini") {
@@ -234,12 +304,14 @@ export async function executeProviderAnalysis(
   let rawJsonText = "";
 
   if (provider === "openai" || provider === "custom") {
-    const endpoint = provider === "openai"
-      ? "https://api.openai.com/v1/chat/completions"
-      : `${(baseUrl || "https://api.openai.com/v1").replace(/\/+$/, "")}/chat/completions`;
+    const { endpoint, normalizedModel, extraHeaders } = normalizeOpenAICompatibleEndpoint(
+      baseUrl,
+      model,
+      provider
+    );
 
     const requestBody: any = {
-      model: model || (provider === "openai" ? "gpt-4o-mini" : "llama-3.3-70b-versatile"),
+      model: normalizedModel,
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
@@ -248,7 +320,7 @@ export async function executeProviderAnalysis(
     };
 
     // Use response_format json_object if supported
-    if (provider === "openai" || !model.toLowerCase().includes("o1")) {
+    if (provider === "openai" || !normalizedModel.toLowerCase().includes("o1")) {
       requestBody.response_format = { type: "json_object" };
     }
 
@@ -257,6 +329,7 @@ export async function executeProviderAnalysis(
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey.trim()}`,
+        ...extraHeaders,
       },
       body: JSON.stringify(requestBody),
       signal: AbortSignal.timeout(45000),
