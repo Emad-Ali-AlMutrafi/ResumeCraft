@@ -1,7 +1,6 @@
 import * as pdfParseModule from "pdf-parse";
+import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import mammoth from "mammoth";
-
-const pdfParse: any = (pdfParseModule as any).default || pdfParseModule;
 
 export interface ExtractionResult {
   text: string;
@@ -11,11 +10,81 @@ export interface ExtractionResult {
 }
 
 /**
+ * Robust helper to extract text from a PDF Buffer or Uint8Array
+ */
+async function parsePdfBuffer(buffer: Buffer | Uint8Array): Promise<{ text: string; pageCount?: number }> {
+  const data = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+
+  // Strategy 1: Check for PDFParse class in pdf-parse (v2+)
+  const AnyPDFModule: any = pdfParseModule;
+  const PDFClass = AnyPDFModule.PDFParse || AnyPDFModule.default?.PDFParse;
+  if (typeof PDFClass === "function") {
+    try {
+      const parser = new PDFClass({ data: Buffer.from(data) });
+      const result = await parser.getText();
+      const rawText = (result.text || "").replace(/-- \d+ of \d+ --/g, "").trim();
+      if (rawText) {
+        return {
+          text: rawText,
+          pageCount: result.total || result.pages?.length || 1,
+        };
+      }
+    } catch (err: any) {
+      console.warn("PDFParse class parsing failed, falling back:", err?.message);
+    }
+  }
+
+  // Strategy 2: Traditional functional call (pdf-parse v1)
+  const fnParse = typeof AnyPDFModule === "function" ? AnyPDFModule : AnyPDFModule.default;
+  if (typeof fnParse === "function" && fnParse !== PDFClass) {
+    try {
+      const pdfData = await fnParse(Buffer.from(data));
+      if (pdfData?.text) {
+        return {
+          text: pdfData.text.trim(),
+          pageCount: pdfData.numpages,
+        };
+      }
+    } catch (err: any) {
+      console.warn("Functional pdf-parse failed, falling back:", err?.message);
+    }
+  }
+
+  // Strategy 3: pdfjs-dist fallback
+  try {
+    const loadingTask = pdfjs.getDocument({
+      data,
+      disableFontFace: true,
+      useSystemFonts: true,
+    });
+    const pdf = await loadingTask.promise;
+    let fullText = "";
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const textContent = await page.getTextContent();
+      const pageText = textContent.items
+        .map((item: any) => (typeof item?.str === "string" ? item.str : ""))
+        .join(" ");
+      fullText += pageText + "\n";
+    }
+    return {
+      text: fullText.trim(),
+      pageCount: pdf.numPages,
+    };
+  } catch (err: any) {
+    console.error("pdfjs-dist parsing failed:", err?.message);
+    throw new Error(
+      "Could not read this PDF document. The file may be password-protected or corrupted."
+    );
+  }
+}
+
+/**
  * Extracts raw textual content from uploaded document buffer based on file extension and mime type.
  * Supports PDF, DOCX, DOC, and TXT files up to 10MB.
  */
 export async function extractDocumentText(
-  buffer: Buffer,
+  buffer: Buffer | Uint8Array,
   fileName: string,
   fileType?: string
 ): Promise<ExtractionResult> {
@@ -37,9 +106,9 @@ export async function extractDocumentText(
 
   if (isPdf) {
     try {
-      const pdfData = await pdfParse(buffer);
+      const pdfData = await parsePdfBuffer(buffer);
       text = (pdfData.text || "").trim();
-      pageCount = pdfData.numpages;
+      pageCount = pdfData.pageCount;
 
       // Clean typical PDF null bytes or control characters while preserving Arabic & Latin characters
       text = text.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "");
@@ -57,13 +126,14 @@ export async function extractDocumentText(
     }
   } else if (isDocx || isDoc) {
     try {
-      const result = await mammoth.extractRawText({ buffer });
+      const nodeBuf = buffer instanceof Buffer ? buffer : Buffer.from(buffer);
+      const result = await mammoth.extractRawText({ buffer: nodeBuf });
       text = (result.value || "").trim();
 
       // If mammoth encountered severe warnings or empty text
       if (!text && isDoc) {
         // Legacy .doc fallback: attempt plain string extraction of ASCII/Unicode chunks
-        text = buffer.toString("utf-8").replace(/[^\x20-\x7E\u0600-\u06FF\n\r\t]/g, " ");
+        text = nodeBuf.toString("utf-8").replace(/[^\x20-\x7E\u0600-\u06FF\n\r\t]/g, " ");
         text = text.replace(/\s{3,}/g, "\n").trim();
       }
     } catch (err: any) {
@@ -74,7 +144,8 @@ export async function extractDocumentText(
     }
   } else if (isTxt) {
     try {
-      text = buffer.toString("utf-8").trim();
+      const nodeBuf = buffer instanceof Buffer ? buffer : Buffer.from(buffer);
+      text = nodeBuf.toString("utf-8").trim();
     } catch (err: any) {
       console.error("TXT read error:", err?.message);
       throw new Error("Could not read plain text file.");
