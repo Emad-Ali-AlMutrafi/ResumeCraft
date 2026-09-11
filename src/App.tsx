@@ -16,8 +16,17 @@ import {
   isUntouchedEnglishResume,
   isUntouchedArabicResume,
   isUntouchedDemoResume,
-  STORAGE_KEY_USER_EDITED,
 } from "./lib/resumeSafety";
+import {
+  saveUserResume,
+  loadUserResume,
+  saveUserTheme,
+  loadUserTheme,
+  saveUserEditedFlag,
+  loadUserEditedFlag,
+  purgeAllResumeStorage,
+} from "./lib/userStorage";
+import { fetchLatestUserResume } from "./lib/supabase";
 import { Navbar } from "./components/navigation/Navbar";
 import { LandingPage } from "./components/landing/LandingPage";
 import { ResumeBuilder } from "./components/resume/ResumeBuilder";
@@ -31,9 +40,6 @@ import { ToastContainer, ToastMessage } from "./components/ui/Toast";
 import { useLanguage } from "./context/LanguageContext";
 import { useAuth } from "./context/AuthContext";
 import { exportResumeToPDF, ExportStep } from "./lib/export/pdfExport";
-
-const STORAGE_KEY_RESUME = "resumecraft_data_v1";
-const STORAGE_KEY_THEME = "resumecraft_theme_v1";
 
 export default function App() {
   const { language, isRtl, t } = useLanguage();
@@ -142,40 +148,80 @@ export default function App() {
   }, [user, isLoading, isRtl]);
 
   // Track whether the user has made any custom edits to the resume
-  const [hasUserEdited, setHasUserEdited] = useState<boolean>(() => {
-    try {
-      if (localStorage.getItem(STORAGE_KEY_USER_EDITED) === "true") {
-        return true;
-      }
-      const saved = localStorage.getItem(STORAGE_KEY_RESUME);
-      if (saved) {
-        const parsed: ResumeData = JSON.parse(saved);
-        // If saved data is NOT untouched seed, user has edited
-        return !isUntouchedDemoResume(parsed);
-      }
-    } catch {
-      // ignore
-    }
-    return false;
+  const [hasUserEdited, setHasUserEdited] = useState<boolean>(false);
+
+  // Resume Data State (initialized cleanly without shared fallback)
+  const [resumeData, setResumeData] = useState<ResumeData>(() => {
+    const savedLang = typeof window !== "undefined" ? localStorage.getItem("resumecraft_language") : null;
+    return savedLang === "ar" ? arabicResumeData : initialResumeData;
   });
 
-  // Resume Data State with LocalStorage persistence
-  const [resumeData, setResumeData] = useState<ResumeData>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_RESUME);
-      if (saved) {
-        return JSON.parse(saved);
+  // Theme configuration
+  const [theme, setTheme] = useState<ThemeConfig>(initialThemeConfig);
+
+  // Synchronize resume builder state whenever the active authenticated user ID changes
+  const previousUserIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (isLoading) return;
+
+    const currentUserId = user?.id || null;
+    const prevUserId = previousUserIdRef.current;
+
+    if (prevUserId !== currentUserId) {
+      previousUserIdRef.current = currentUserId;
+
+      if (!currentUserId) {
+        // User logged out: purge all resume storage and reset state completely
+        purgeAllResumeStorage();
+        const defaultSeed = language === "ar" ? arabicResumeData : initialResumeData;
+        setResumeData(defaultSeed);
+        setTheme(initialThemeConfig);
+        setHasUserEdited(false);
+        setCurrentView("landing");
+      } else {
+        // Active user ID changed or user logged in:
+        // Reset state immediately so no previous user's data is visible
+        const defaultSeed = language === "ar" ? arabicResumeData : initialResumeData;
+
+        // 1. Check user-namespaced local storage strictly for this user ID
+        const cachedResume = loadUserResume(currentUserId);
+        const cachedTheme = loadUserTheme(currentUserId);
+        const cachedEdited = loadUserEditedFlag(currentUserId);
+
+        if (cachedResume) {
+          setResumeData(cachedResume);
+          if (cachedTheme) setTheme(cachedTheme);
+          setHasUserEdited(cachedEdited);
+        } else {
+          // 2. No local cached state for this user yet - reset and fetch strictly from cloud database
+          setResumeData(defaultSeed);
+          setTheme(initialThemeConfig);
+          setHasUserEdited(false);
+
+          fetchLatestUserResume(currentUserId)
+            .then((cloudRecord) => {
+              // Ensure user did not switch accounts while query was pending
+              if (previousUserIdRef.current === currentUserId && cloudRecord?.resume_data) {
+                setResumeData(cloudRecord.resume_data);
+                if (cloudRecord.theme_config) {
+                  setTheme(cloudRecord.theme_config);
+                }
+                setHasUserEdited(true);
+                saveUserResume(currentUserId, cloudRecord.resume_data);
+                if (cloudRecord.theme_config) {
+                  saveUserTheme(currentUserId, cloudRecord.theme_config);
+                }
+                saveUserEditedFlag(currentUserId, true);
+              }
+            })
+            .catch(() => {
+              // Retain clean default seed on error or empty table
+            });
+        }
       }
-    } catch (e) {
-      console.error("Error reading localStorage", e);
     }
-    // If first visit without saved data, pick seed based on language
-    const savedLang = typeof window !== "undefined" ? localStorage.getItem("resumecraft_language") : null;
-    if (savedLang === "ar") {
-      return arabicResumeData;
-    }
-    return initialResumeData;
-  });
+  }, [user?.id, isLoading, language]);
 
   // Language switch watcher - Strictly enforces the Data Safety Rule:
   // "Never overwrite, reset, or translate the user's existing resume content automatically when switching between English and Arabic.
@@ -191,10 +237,8 @@ export default function App() {
       if (!hasUserEdited) {
         if (prevLang === "en" && language === "ar" && isUntouchedEnglishResume(resumeData)) {
           setResumeData(arabicResumeData);
-          try {
-            localStorage.setItem(STORAGE_KEY_RESUME, JSON.stringify(arabicResumeData));
-          } catch {
-            // ignore
+          if (user?.id) {
+            saveUserResume(user.id, arabicResumeData);
           }
           addToast({
             type: "info",
@@ -203,10 +247,8 @@ export default function App() {
           });
         } else if (prevLang === "ar" && language === "en" && isUntouchedArabicResume(resumeData)) {
           setResumeData(initialResumeData);
-          try {
-            localStorage.setItem(STORAGE_KEY_RESUME, JSON.stringify(initialResumeData));
-          } catch {
-            // ignore
+          if (user?.id) {
+            saveUserResume(user.id, initialResumeData);
           }
           addToast({
             type: "info",
@@ -217,20 +259,7 @@ export default function App() {
       }
       // If hasUserEdited is true, we strictly preserve the exact resume data across language switches.
     }
-  }, [language, hasUserEdited, resumeData]);
-
-  // Theme configuration
-  const [theme, setTheme] = useState<ThemeConfig>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_THEME);
-      if (saved) {
-        return JSON.parse(saved);
-      }
-    } catch (e) {
-      console.error("Error reading localStorage theme", e);
-    }
-    return initialThemeConfig;
-  });
+  }, [language, hasUserEdited, resumeData, user?.id]);
 
   // Zoom control
   const [zoom, setZoom] = useState<ZoomLevel>(100);
@@ -276,7 +305,7 @@ export default function App() {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
 
-  // Autosave handler with debounce and edit tracking
+  // Autosave handler with debounce and edit tracking (strictly namespaced to current authenticated user)
   const handleUpdateResumeData = (newData: ResumeData) => {
     setResumeData(newData);
     setSaveStatus("saving");
@@ -285,10 +314,8 @@ export default function App() {
     if (!hasUserEdited) {
       if (!isUntouchedDemoResume(newData)) {
         setHasUserEdited(true);
-        try {
-          localStorage.setItem(STORAGE_KEY_USER_EDITED, "true");
-        } catch {
-          // ignore
+        if (user?.id) {
+          saveUserEditedFlag(user.id, true);
         }
       }
     }
@@ -299,7 +326,9 @@ export default function App() {
 
     saveTimeoutRef.current = setTimeout(() => {
       try {
-        localStorage.setItem(STORAGE_KEY_RESUME, JSON.stringify(newData));
+        if (user?.id) {
+          saveUserResume(user.id, newData);
+        }
         setSaveStatus("saved");
       } catch (err) {
         console.error("Failed to save resume data", err);
@@ -308,11 +337,13 @@ export default function App() {
     }, 600);
   };
 
-  // Theme update handler
+  // Theme update handler (strictly namespaced to current authenticated user)
   const handleUpdateTheme = (newTheme: ThemeConfig) => {
     setTheme(newTheme);
     try {
-      localStorage.setItem(STORAGE_KEY_THEME, JSON.stringify(newTheme));
+      if (user?.id) {
+        saveUserTheme(user.id, newTheme);
+      }
     } catch (err) {
       console.error("Failed to save theme", err);
     }
@@ -330,12 +361,10 @@ export default function App() {
       setResumeData(targetData);
       setTheme(initialThemeConfig);
       setHasUserEdited(false);
-      try {
-        localStorage.setItem(STORAGE_KEY_RESUME, JSON.stringify(targetData));
-        localStorage.setItem(STORAGE_KEY_THEME, JSON.stringify(initialThemeConfig));
-        localStorage.removeItem(STORAGE_KEY_USER_EDITED);
-      } catch {
-        // ignore
+      if (user?.id) {
+        saveUserResume(user.id, targetData);
+        saveUserTheme(user.id, initialThemeConfig);
+        saveUserEditedFlag(user.id, false);
       }
       addToast({
         type: "info",
@@ -356,11 +385,9 @@ export default function App() {
     if (window.confirm(confirmMsg)) {
       setResumeData(arabicResumeData);
       setHasUserEdited(false);
-      try {
-        localStorage.setItem(STORAGE_KEY_RESUME, JSON.stringify(arabicResumeData));
-        localStorage.removeItem(STORAGE_KEY_USER_EDITED);
-      } catch {
-        // ignore
+      if (user?.id) {
+        saveUserResume(user.id, arabicResumeData);
+        saveUserEditedFlag(user.id, false);
       }
       addToast({
         type: "success",

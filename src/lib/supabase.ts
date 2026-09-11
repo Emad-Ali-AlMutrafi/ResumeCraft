@@ -1,5 +1,6 @@
 import { createClient, SupabaseClient, User, Session } from "@supabase/supabase-js";
 import { ResumeData, ThemeConfig } from "../types";
+import { purgeAllResumeStorage, purgeUserStorage } from "./userStorage";
 
 // Supabase Project Credentials
 // Supports Vite, Next.js format, and direct fallback
@@ -87,8 +88,8 @@ export async function testSupabaseConnection(): Promise<{
 }
 
 /**
- * Saves a resume to Supabase `resumes` table.
- * If table does not exist or errors, returns helpful guidance.
+ * Saves a resume to Supabase `resumes` table with strict user_id binding.
+ * If user is not authenticated, rejects saving to prevent orphan or cross-account data leaks.
  */
 export async function saveResumeToCloud(
   title: string,
@@ -104,8 +105,17 @@ export async function saveResumeToCloud(
 }> {
   try {
     const client = getSupabaseClient();
-    const { data: userData } = await client.auth.getUser();
-    const userId = userData?.user?.id || null;
+    const {
+      data: { session },
+    } = await client.auth.getSession();
+    const userId = session?.user?.id;
+
+    if (!userId) {
+      return {
+        success: false,
+        error: "Authentication required. Please sign in to save resumes to your account.",
+      };
+    }
 
     const payload = {
       title: title || resumeData.personalInfo.fullName || "My Resume",
@@ -121,12 +131,20 @@ export async function saveResumeToCloud(
         .from("resumes")
         .update(payload)
         .eq("id", existingId)
+        .eq("user_id", userId)
         .select("id")
         .single();
 
       if (error) {
-        if (error.code === "42P01" || error.message.includes("relation \"resumes\" does not exist")) {
-          return { success: false, error: "Table 'resumes' does not exist yet.", isTableMissing: true };
+        if (
+          error.code === "42P01" ||
+          error.message.includes('relation "resumes" does not exist')
+        ) {
+          return {
+            success: false,
+            error: "Table 'resumes' does not exist yet.",
+            isTableMissing: true,
+          };
         }
         return { success: false, error: error.message };
       }
@@ -139,22 +157,33 @@ export async function saveResumeToCloud(
         .single();
 
       if (error) {
-        if (error.code === "42P01" || error.message.includes("relation \"resumes\" does not exist")) {
-          return { success: false, error: "Table 'resumes' does not exist yet.", isTableMissing: true };
+        if (
+          error.code === "42P01" ||
+          error.message.includes('relation "resumes" does not exist')
+        ) {
+          return {
+            success: false,
+            error: "Table 'resumes' does not exist yet.",
+            isTableMissing: true,
+          };
         }
         return { success: false, error: error.message };
       }
       return { success: true, id: data?.id };
     }
   } catch (err: any) {
-    return { success: false, error: err?.message || "Failed to save resume to cloud." };
+    return {
+      success: false,
+      error: err?.message || "Failed to save resume to cloud.",
+    };
   }
 }
 
 /**
- * Fetches all saved resumes from Supabase
+ * Fetches saved resumes from Supabase strictly bound to the authenticated user's ID.
+ * If no authenticated user exists, immediately returns empty without querying to prevent data leaks.
  */
-export async function fetchResumesFromCloud(): Promise<{
+export async function fetchResumesFromCloud(explicitUserId?: string): Promise<{
   success: boolean;
   resumes: CloudResumeRecord[];
   error?: string;
@@ -162,31 +191,96 @@ export async function fetchResumesFromCloud(): Promise<{
 }> {
   try {
     const client = getSupabaseClient();
+    const {
+      data: { session },
+    } = await client.auth.getSession();
+    const userId = explicitUserId || session?.user?.id;
+
+    // Strict security check: If no authenticated user session exists, do not query the database
+    if (!userId) {
+      return { success: true, resumes: [] };
+    }
+
     const { data, error } = await client
       .from("resumes")
       .select("*")
+      .eq("user_id", userId)
       .order("updated_at", { ascending: false });
 
     if (error) {
-      if (error.code === "42P01" || error.message.includes("relation \"resumes\" does not exist")) {
-        return { success: false, resumes: [], isTableMissing: true, error: "Table 'resumes' does not exist yet." };
+      if (
+        error.code === "42P01" ||
+        error.message.includes('relation "resumes" does not exist')
+      ) {
+        return {
+          success: false,
+          resumes: [],
+          isTableMissing: true,
+          error: "Table 'resumes' does not exist yet.",
+        };
       }
       return { success: false, resumes: [], error: error.message };
     }
 
     return { success: true, resumes: (data as CloudResumeRecord[]) || [] };
   } catch (err: any) {
-    return { success: false, resumes: [], error: err?.message || "Failed to fetch cloud resumes." };
+    return {
+      success: false,
+      resumes: [],
+      error: err?.message || "Failed to fetch cloud resumes.",
+    };
   }
 }
 
 /**
- * Deletes a resume from Supabase
+ * Fetches the most recently updated resume strictly for a specific user ID.
  */
-export async function deleteResumeFromCloud(id: string): Promise<{ success: boolean; error?: string }> {
+export async function fetchLatestUserResume(
+  userId: string
+): Promise<CloudResumeRecord | null> {
+  if (!userId) return null;
   try {
     const client = getSupabaseClient();
-    const { error } = await client.from("resumes").delete().eq("id", id);
+    const { data, error } = await client
+      .from("resumes")
+      .select("*")
+      .eq("user_id", userId)
+      .order("updated_at", { ascending: false })
+      .limit(1);
+
+    if (error || !data || data.length === 0) return null;
+    return data[0] as CloudResumeRecord;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Deletes a resume from Supabase with strict user_id scoping.
+ */
+export async function deleteResumeFromCloud(
+  id: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const client = getSupabaseClient();
+    const {
+      data: { session },
+    } = await client.auth.getSession();
+    const userId = session?.user?.id;
+
+    if (!userId) {
+      return {
+        success: false,
+        error: "Authentication required to delete a resume.",
+      };
+    }
+
+    const { error } = await client
+      .from("resumes")
+      .delete()
+      .eq("id", id)
+      .eq("user_id", userId);
+
     if (error) return { success: false, error: error.message };
     return { success: true };
   } catch (err: any) {
@@ -248,6 +342,15 @@ export async function signInWithEmail(
 export async function signOut(): Promise<{ error?: string }> {
   try {
     const client = getSupabaseClient();
+    const { data } = await client.auth.getSession();
+    const currentUserId = data?.session?.user?.id;
+
+    // Purge cached data on sign out
+    if (currentUserId) {
+      purgeUserStorage(currentUserId);
+    }
+    purgeAllResumeStorage();
+
     const { error } = await client.auth.signOut();
     if (error) return { error: error.message };
     return {};
@@ -268,11 +371,12 @@ export async function getCurrentUser(): Promise<User | null> {
 
 /**
  * SQL migration schema snippet that users can run in Supabase SQL editor
+ * with strict Per-User Row Level Security (RLS) enforcement.
  */
 export const SUPABASE_SQL_SCHEMA = `-- Run this in your Supabase SQL Editor:
 create table if not exists resumes (
   id uuid default gen_random_uuid() primary key,
-  user_id uuid references auth.users(id) on delete cascade,
+  user_id uuid references auth.users(id) on delete cascade not null,
   title text not null default 'My Resume',
   resume_data jsonb not null,
   theme_config jsonb,
@@ -284,6 +388,16 @@ create table if not exists resumes (
 -- Enable Row Level Security (RLS)
 alter table resumes enable row level security;
 
--- Policy to allow anonymous & authenticated users full access to resumes
-create policy "Allow all access to resumes" on resumes for all using (true) with check (true);
+-- Strict Per-User Row Level Security Policies
+create policy "Users can view own resumes" on resumes
+  for select using (auth.uid() = user_id);
+
+create policy "Users can insert own resumes" on resumes
+  for insert with check (auth.uid() = user_id);
+
+create policy "Users can update own resumes" on resumes
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+create policy "Users can delete own resumes" on resumes
+  for delete using (auth.uid() = user_id);
 `;

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useRef } from "react";
 import { User, Session } from "@supabase/supabase-js";
 import {
   getSupabaseClient,
@@ -6,6 +6,7 @@ import {
   signUpWithEmail,
   signOut as supabaseSignOut,
 } from "../lib/supabase";
+import { purgeAllResumeStorage, purgeUserStorage } from "../lib/userStorage";
 
 interface AuthContextType {
   user: User | null;
@@ -34,6 +35,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
   const [authModalMode, setAuthModalMode] = useState<"signin" | "signup">("signin");
+  const currentUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -42,20 +44,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       const client = getSupabaseClient();
 
       // Check active sessions and sets the user
-      client.auth.getSession().then(({ data: { session } }) => {
-        if (mounted) {
-          setSession(session);
-          setUser(session?.user ?? null);
-          setIsLoading(false);
-        }
-      }).catch(() => {
-        if (mounted) setIsLoading(false);
-      });
+      client.auth
+        .getSession()
+        .then(({ data: { session } }) => {
+          if (mounted) {
+            const initialUserId = session?.user?.id ?? null;
+            currentUserIdRef.current = initialUserId;
+            setSession(session);
+            setUser(session?.user ?? null);
+            setIsLoading(false);
+          }
+        })
+        .catch(() => {
+          if (mounted) setIsLoading(false);
+        });
 
-      // Listen for changes on auth state (signed in, signed out, etc.)
+      // Listen for changes on auth state (signed in, signed out, switched accounts, etc.)
       const {
         data: { subscription },
       } = client.auth.onAuthStateChange((_event, session) => {
+        const newUserId = session?.user?.id ?? null;
+        const prevUserId = currentUserIdRef.current;
+
+        // Detect account switch or sign out: strictly wipe any cached residue
+        if (prevUserId && prevUserId !== newUserId) {
+          purgeUserStorage(prevUserId);
+          purgeAllResumeStorage();
+        } else if (!newUserId) {
+          purgeAllResumeStorage();
+        }
+
+        currentUserIdRef.current = newUserId;
+
         if (mounted) {
           setSession(session);
           setUser(session?.user ?? null);
@@ -99,9 +119,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const signOut = async () => {
-    await supabaseSignOut();
-    setUser(null);
-    setSession(null);
+    try {
+      if (user?.id) {
+        purgeUserStorage(user.id);
+      }
+      purgeAllResumeStorage();
+      await supabaseSignOut();
+    } finally {
+      setUser(null);
+      setSession(null);
+    }
   };
 
   const openAuthModal = (mode: "signin" | "signup" = "signin") => {

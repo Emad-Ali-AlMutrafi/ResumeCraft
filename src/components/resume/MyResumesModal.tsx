@@ -57,20 +57,30 @@ export const MyResumesModal: React.FC<MyResumesModalProps> = ({
     if (isOpen) {
       if (user) {
         loadResumes();
+      } else {
+        setResumes([]);
       }
       setResumeTitle(
         currentResume.personalInfo.fullName
           ? `${currentResume.personalInfo.fullName} - Resume`
           : "My Resume"
       );
+    } else {
+      if (!user) {
+        setResumes([]);
+      }
     }
   }, [isOpen, user]);
 
   const loadResumes = async () => {
+    if (!user) {
+      setResumes([]);
+      return;
+    }
     setIsLoading(true);
     setError(null);
     try {
-      const result = await fetchResumesFromCloud();
+      const result = await fetchResumesFromCloud(user.id);
       if (result.success) {
         setResumes(result.resumes);
       } else {
