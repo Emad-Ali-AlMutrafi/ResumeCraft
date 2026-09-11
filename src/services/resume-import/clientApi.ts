@@ -1,5 +1,6 @@
 import { AIProviderConfig } from "../../lib/ai/types";
 import { ParseResumeResponse, ExtractedResumePayload } from "./types";
+import { parseResumeInBrowser } from "./browserResumeParser";
 
 export const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
@@ -51,7 +52,9 @@ export function fileToBase64(file: File): Promise<string> {
 }
 
 /**
- * Uploads document to server for text extraction, AI parsing, and schema validation
+ * Uploads document to server for text extraction, AI parsing, and schema validation.
+ * If the server endpoint is unavailable, in startup, or blocked by proxy auth bridge,
+ * smoothly executes direct client-side parsing with the user's BYOK provider.
  */
 export async function uploadAndParseResume(
   file: File,
@@ -67,11 +70,22 @@ export async function uploadAndParseResume(
     };
   }
 
+  let fileBase64 = "";
   try {
-    const fileBase64 = await fileToBase64(file);
+    fileBase64 = await fileToBase64(file);
+  } catch (readErr: any) {
+    return {
+      success: false,
+      error: "Failed to read the file contents. Please try again.",
+      errorCode: "CORRUPT_DOCUMENT",
+    };
+  }
 
+  // Attempt server-side processing first
+  try {
     const response = await fetch("/api/resume/import", {
       method: "POST",
+      credentials: "include",
       headers: {
         "Content-Type": "application/json",
       },
@@ -90,12 +104,8 @@ export async function uploadAndParseResume(
     try {
       data = JSON.parse(responseText);
     } catch {
-      // Non-JSON response (e.g. 502/504 gateway or proxy HTML)
-      return {
-        success: false,
-        error: `Server returned an unexpected response (status ${response.status}). Please try again.`,
-        errorCode: "AI_FAILED",
-      };
+      // Non-JSON response (e.g. 404 Vite fallback, 502/504 gateway, or Auth Bridge cookie check HTML)
+      data = null;
     }
 
     if (response.ok && data?.success && data?.data) {
@@ -105,16 +115,35 @@ export async function uploadAndParseResume(
       };
     }
 
-    return {
-      success: false,
-      error: data?.error || "Failed to process resume document.",
-      errorCode: data?.errorCode || "AI_FAILED",
-    };
+    // If server returned a meaningful JSON error (e.g. FILE_TOO_LARGE, NO_PROVIDER), return it
+    if (data && !data.success && data.error && response.status !== 404 && response.status !== 405) {
+      return {
+        success: false,
+        error: data.error,
+        errorCode: data.errorCode || "AI_FAILED",
+      };
+    }
+
+    // If response was 404, 405, or non-JSON HTML, proceed to client-side fallback
+    console.warn(
+      `Backend /api/resume/import returned status ${response.status} (non-JSON), falling back to client-side extraction.`
+    );
   } catch (netErr: any) {
-    console.error("Resume import network error:", netErr);
+    console.warn("Backend /api/resume/import unreachable, falling back to client-side extraction:", netErr?.message);
+  }
+
+  // Resilient Client-Side Fallback: Execute parsing directly in browser
+  try {
+    const fallbackData = await parseResumeInBrowser(file, fileBase64, providerConfig, language);
+    return {
+      success: true,
+      data: fallbackData,
+    };
+  } catch (fallbackErr: any) {
+    console.error("Client-side resume extraction failed:", fallbackErr);
     return {
       success: false,
-      error: netErr?.message || "Failed to connect to the resume import service.",
+      error: fallbackErr?.message || "Failed to process resume document with your AI provider.",
       errorCode: "AI_FAILED",
     };
   }

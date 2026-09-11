@@ -13,8 +13,20 @@ async function startServer() {
   // Parse JSON payloads supporting up to 20mb for base64 encoded document uploads
   app.use(express.json({ limit: "20mb" }));
 
+  // CORS and options handling for API routes
+  app.use("/api", (req, res, next) => {
+    res.header("Access-Control-Allow-Origin", "*");
+    res.header("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.header("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    res.header("Access-Control-Allow-Credentials", "true");
+    if (req.method === "OPTIONS") {
+      return res.sendStatus(204);
+    }
+    next();
+  });
+
   // Health check endpoint
-  app.get("/api/health", (_req: Request, res: Response) => {
+  app.get(["/api/health", "/api/health/"], (_req: Request, res: Response) => {
     res.json({ status: "ok", timestamp: new Date().toISOString() });
   });
 
@@ -96,7 +108,7 @@ async function startServer() {
   });
 
   // Import Resume Endpoint: Extract text, parse with AI provider, validate and return ResumeData
-  app.post("/api/resume/import", async (req: Request, res: Response) => {
+  app.post(["/api/resume/import", "/api/resume/import/"], async (req: Request, res: Response) => {
     try {
       const { fileName, fileType, fileBase64, providerConfig, language } = req.body || {};
 
