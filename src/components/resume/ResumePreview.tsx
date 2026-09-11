@@ -33,7 +33,7 @@ export const ResumePreview: React.FC<ResumePreviewProps> = ({ data, theme, zoom 
         <div
           id="printable-resume"
           dir={dir}
-          className={`w-[210mm] min-h-[297mm] bg-white text-slate-900 shadow-xl shadow-slate-900/10 border border-slate-200/80 rounded-xs mx-auto overflow-hidden relative print:!border-none print:!shadow-none print:!m-0 print:!overflow-visible print:!w-[210mm] print:!min-h-[297mm] ${
+          className={`w-[210mm] min-w-[210mm] max-w-[210mm] shrink-0 min-h-[297mm] bg-white text-slate-900 shadow-xl shadow-slate-900/10 border border-slate-200/80 rounded-xs mx-auto overflow-hidden relative print:!border-none print:!shadow-none print:!m-0 print:!overflow-visible print:!w-[210mm] print:!min-h-[297mm] ${
             isRtl ? "text-start font-arabic" : "text-start"
           }`}
         >

@@ -184,7 +184,17 @@ export async function exportResumeToPDF({
       logging: false,
       scrollX: 0,
       scrollY: 0,
+      windowWidth: 1200, // Explicitly enforce desktop viewport width so mobile viewports do not shrink the sheet
+      windowHeight: 1600,
+      width: 794, // Fixed 210mm width in standard CSS pixels (210mm = 793.7px)
       onclone: (clonedDoc) => {
+        // Enforce desktop viewport and width in cloned document
+        clonedDoc.documentElement.style.width = "1200px";
+        clonedDoc.documentElement.style.minWidth = "1200px";
+        clonedDoc.body.style.width = "1200px";
+        clonedDoc.body.style.minWidth = "1200px";
+        clonedDoc.body.style.overflow = "visible";
+
         const clonedResume = clonedDoc.getElementById(elementId);
         if (clonedResume) {
           clonedResume.style.boxShadow = "none";
@@ -192,11 +202,21 @@ export async function exportResumeToPDF({
           clonedResume.style.borderRadius = "0";
           clonedResume.style.transform = "none";
           clonedResume.style.overflow = "visible";
+          clonedResume.style.width = "794px";
+          clonedResume.style.minWidth = "794px";
+          clonedResume.style.maxWidth = "794px";
+          clonedResume.style.boxSizing = "border-box";
         }
         const clonedZoomWrapper = (clonedDoc.querySelector(".resume-zoom-wrapper") || clonedDoc.getElementById(elementId)?.parentElement) as HTMLElement | null;
         if (clonedZoomWrapper) {
           clonedZoomWrapper.style.transform = "none";
           clonedZoomWrapper.style.transition = "none";
+          clonedZoomWrapper.style.width = "794px";
+          clonedZoomWrapper.style.minWidth = "794px";
+          clonedZoomWrapper.style.maxWidth = "794px";
+          clonedZoomWrapper.style.margin = "0";
+          clonedZoomWrapper.style.padding = "0";
+          clonedZoomWrapper.style.overflow = "visible";
         }
       },
     });

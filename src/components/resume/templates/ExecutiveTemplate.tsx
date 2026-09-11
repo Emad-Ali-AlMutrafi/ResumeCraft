@@ -28,13 +28,13 @@ export const ExecutiveTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
   if (personalInfo.portfolio) contactItems.push({ text: personalInfo.portfolio, isLtr: true });
 
   return (
-    <div className={`p-9 sm:p-12 font-${theme.font} text-slate-900 bg-white h-full text-start ${isRtl ? "font-arabic" : ""}`}>
+    <div className={`p-12 font-${theme.font} text-slate-900 bg-white h-full text-start ${isRtl ? "font-arabic" : ""}`}>
       {/* Formal Header: Centered, Authoritative */}
       <header className="text-center pb-4 border-b-2 border-slate-900 mb-4">
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight uppercase text-slate-950" dir="auto">
+        <h1 className="text-3xl font-bold tracking-tight uppercase text-slate-950" dir="auto">
           {personalInfo.fullName || (isRtl ? "الاسم الكامل" : "Your Full Name")}
         </h1>
-        <p className={`text-xs sm:text-sm font-semibold tracking-wider uppercase mt-1 ${accent.textClass}`} dir="auto">
+        <p className={`text-sm font-semibold tracking-wider uppercase mt-1 ${accent.textClass}`} dir="auto">
           {personalInfo.jobTitle || (isRtl ? "المسمى المهني والتخصص" : "Your Professional Title")}
         </p>
 
@@ -77,14 +77,14 @@ export const ExecutiveTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
             <div className="space-y-3.5">
               {experience.map((exp) => (
                 <div key={exp.id}>
-                  <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between">
+                  <div className="flex flex-row items-baseline justify-between gap-2">
                     <div>
                       <span className="font-bold text-slate-950 text-sm">
                         <bdi>{exp.company}</bdi>
                       </span>
                       <span className="text-slate-700 italic"> — <bdi>{exp.jobTitle}</bdi></span>
                     </div>
-                    <div className="text-xs text-slate-600 font-semibold tabular-nums mt-0.5 sm:mt-0" dir="auto">
+                    <div className="text-xs text-slate-600 font-semibold tabular-nums shrink-0" dir="auto">
                       <bdi>{exp.startDate}</bdi> <span className="mx-0.5">–</span> <bdi>{exp.current ? t.currentPresent : exp.endDate}</bdi>
                       {exp.location && <span className="ms-1.5">| <bdi>{exp.location}</bdi></span>}
                     </div>
@@ -114,7 +114,7 @@ export const ExecutiveTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
             </div>
             <div className="space-y-2">
               {education.map((edu) => (
-                <div key={edu.id} className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between">
+                <div key={edu.id} className="flex flex-row items-baseline justify-between gap-2">
                   <div>
                     <span className="font-bold text-slate-950"><bdi>{edu.institution}</bdi></span>
                     <span className="text-slate-700">, <bdi>{edu.degree}</bdi></span>
@@ -123,7 +123,7 @@ export const ExecutiveTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
                       <p className="text-xs text-slate-600 mt-0.5" dir="auto">{edu.description}</p>
                     )}
                   </div>
-                  <div className="text-xs text-slate-600 font-medium tabular-nums" dir="auto">
+                  <div className="text-xs text-slate-600 font-medium tabular-nums shrink-0" dir="auto">
                     <bdi>{edu.graduationYear}</bdi>
                     {edu.location && <span className="ms-1.5">| <bdi>{edu.location}</bdi></span>}
                   </div>

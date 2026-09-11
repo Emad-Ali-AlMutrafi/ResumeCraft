@@ -25,12 +25,12 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
     theme.spacing === "compact" ? "mb-3" : theme.spacing === "spacious" ? "mb-4" : "mb-3.5";
 
   return (
-    <div className={`p-8 sm:p-10 font-${theme.font} text-slate-800 bg-white h-full text-start ${isRtl ? "font-arabic" : ""}`}>
+    <div className={`p-10 font-${theme.font} text-slate-800 bg-white h-full text-start ${isRtl ? "font-arabic" : ""}`}>
       {/* Header */}
       <header className={`border-b-2 ${accent.borderClass} pb-4 ${sectionMargin}`}>
-        <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1">
+        <div className="flex flex-row items-baseline justify-between gap-2">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-950" dir="auto">
+            <h1 className="text-3xl font-bold tracking-tight text-slate-950" dir="auto">
               {personalInfo.fullName || (isRtl ? "الاسم الكامل" : "Your Full Name")}
             </h1>
             <p className={`text-base font-semibold mt-0.5 ${accent.textClass}`} dir="auto">
@@ -42,31 +42,31 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
         {/* Contact Strip */}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-3 text-xs text-slate-600 font-medium">
           {personalInfo.email && (
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 me-3 mb-1">
               <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <span dir="ltr">{personalInfo.email}</span>
             </span>
           )}
           {personalInfo.phone && (
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 me-3 mb-1">
               <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <span dir="ltr">{personalInfo.phone}</span>
             </span>
           )}
           {personalInfo.location && (
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 me-3 mb-1">
               <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <span dir="auto">{personalInfo.location}</span>
             </span>
           )}
           {personalInfo.linkedin && (
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 me-3 mb-1">
               <Linkedin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <span dir="ltr">{personalInfo.linkedin}</span>
             </span>
           )}
           {personalInfo.portfolio && (
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 me-3 mb-1">
               <Globe className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <span dir="ltr">{personalInfo.portfolio}</span>
             </span>
@@ -101,14 +101,14 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
             <div className="space-y-3.5">
               {experience.map((exp) => (
                 <div key={exp.id} className="relative">
-                  <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between">
+                  <div className="flex flex-row items-baseline justify-between gap-2">
                     <div>
                       <span className="font-bold text-slate-900 text-sm">
                         <bdi>{exp.jobTitle}</bdi>
                       </span>
                       <span className="text-slate-600 font-medium"> — <bdi>{exp.company}</bdi></span>
                     </div>
-                    <div className="text-xs text-slate-500 font-medium tabular-nums mt-0.5 sm:mt-0" dir="auto">
+                    <div className="text-xs text-slate-500 font-medium tabular-nums shrink-0" dir="auto">
                       <bdi>{exp.startDate}</bdi> <span className="mx-0.5">–</span> <bdi>{exp.current ? t.currentPresent : exp.endDate}</bdi>
                       {exp.location && <span className="ms-1.5">• <bdi>{exp.location}</bdi></span>}
                     </div>
@@ -140,7 +140,7 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
               {skills.map((skill) => (
                 <span
                   key={skill.id}
-                  className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${accent.badgeBg} ${accent.badgeText} border border-slate-200/60`}
+                  className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${accent.badgeBg} ${accent.badgeText} border border-slate-200/60 me-1.5 mb-1.5`}
                 >
                   <bdi>{skill.name}</bdi>
                   {skill.level && (
@@ -164,7 +164,7 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
             </h2>
             <div className="space-y-2">
               {education.map((edu) => (
-                <div key={edu.id} className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between">
+                <div key={edu.id} className="flex flex-row items-baseline justify-between gap-2">
                   <div>
                     <span className="font-bold text-slate-900 text-sm"><bdi>{edu.degree}</bdi></span>
                     <span className="text-slate-600 font-medium">, <bdi>{edu.institution}</bdi></span>
@@ -173,7 +173,7 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
                       <p className="text-xs text-slate-600 mt-0.5" dir="auto">{edu.description}</p>
                     )}
                   </div>
-                  <div className="text-xs text-slate-500 font-medium tabular-nums mt-0.5 sm:mt-0" dir="auto">
+                  <div className="text-xs text-slate-500 font-medium tabular-nums shrink-0" dir="auto">
                     <bdi>{edu.graduationYear}</bdi>
                     {edu.location && <span className="ms-1.5">• <bdi>{edu.location}</bdi></span>}
                   </div>
@@ -194,7 +194,7 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
             <div className="space-y-2.5">
               {projects.map((proj) => (
                 <div key={proj.id}>
-                  <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between">
+                  <div className="flex flex-row items-baseline justify-between gap-2">
                     <div>
                       <span className="font-bold text-slate-900"><bdi>{proj.name}</bdi></span>
                       {proj.role && <span className="text-slate-600 font-medium"> — <bdi>{proj.role}</bdi></span>}
@@ -205,7 +205,7 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
                       )}
                     </div>
                     {proj.link && (
-                      <span className={`text-xs font-medium ${accent.textClass}`} dir="ltr">
+                      <span className={`text-xs font-medium shrink-0 ${accent.textClass}`} dir="ltr">
                         {proj.link}
                       </span>
                     )}
@@ -218,7 +218,7 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
         )}
 
         {/* Certifications & Languages 2-column if both present */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-4">
           {visibleSections.certifications && certifications.length > 0 && (
             <section>
               <h2 className={`text-xs font-bold uppercase tracking-wider ${accent.textClass} mb-1.5 flex items-center gap-2`}>

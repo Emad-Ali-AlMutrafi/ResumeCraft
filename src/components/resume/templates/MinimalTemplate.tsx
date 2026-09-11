@@ -29,13 +29,13 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
   if (personalInfo.portfolio) contactParts.push({ text: personalInfo.portfolio, isLtr: true });
 
   return (
-    <div className={`p-9 sm:p-12 font-${theme.font} text-slate-800 bg-white h-full text-start ${isRtl ? "font-arabic" : ""}`}>
+    <div className={`p-12 font-${theme.font} text-slate-800 bg-white h-full text-start ${isRtl ? "font-arabic" : ""}`}>
       {/* Header - Minimalist */}
       <header className="mb-6">
         <h1 className="text-3xl font-light tracking-tight text-slate-950" dir="auto">
           {personalInfo.fullName || (isRtl ? "الاسم الكامل" : "Your Full Name")}
         </h1>
-        <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 mt-1">
+        <div className="flex flex-row items-baseline justify-between gap-1 mt-1">
           <p className="text-sm font-normal tracking-wide text-slate-600" dir="auto">
             {personalInfo.jobTitle || (isRtl ? "المسمى المهني والتخصص" : "Your Professional Title")}
           </p>
@@ -73,14 +73,14 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
             <div className="space-y-4">
               {experience.map((exp) => (
                 <div key={exp.id}>
-                  <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between">
+                  <div className="flex flex-row items-baseline justify-between gap-2">
                     <div>
                       <span className="font-semibold text-slate-900 text-sm">
                         <bdi>{exp.jobTitle}</bdi>
                       </span>
                       <span className="text-slate-500">, <bdi>{exp.company}</bdi></span>
                     </div>
-                    <div className="text-[11px] text-slate-400 tabular-nums" dir="auto">
+                    <div className="text-[11px] text-slate-400 tabular-nums shrink-0" dir="auto">
                       <bdi>{exp.startDate}</bdi> <span className="mx-0.5">–</span> <bdi>{exp.current ? t.currentPresent : exp.endDate}</bdi>
                       {exp.location && <span className="ms-1.5">| <bdi>{exp.location}</bdi></span>}
                     </div>
@@ -125,7 +125,7 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
             </h2>
             <div className="space-y-2">
               {education.map((edu) => (
-                <div key={edu.id} className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between">
+                <div key={edu.id} className="flex flex-row items-baseline justify-between gap-2">
                   <div>
                     <span className="font-medium text-slate-900"><bdi>{edu.degree}</bdi></span>
                     <span className="text-slate-500">, <bdi>{edu.institution}</bdi></span>
@@ -134,7 +134,7 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
                       <p className="text-xs text-slate-500 mt-0.5 font-light" dir="auto">{edu.description}</p>
                     )}
                   </div>
-                  <div className="text-[11px] text-slate-400 tabular-nums" dir="auto">
+                  <div className="text-[11px] text-slate-400 tabular-nums shrink-0" dir="auto">
                     <bdi>{edu.graduationYear}</bdi>
                     {edu.location && <span className="ms-1.5">| <bdi>{edu.location}</bdi></span>}
                   </div>
@@ -153,13 +153,13 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
             <div className="space-y-2.5">
               {projects.map((proj) => (
                 <div key={proj.id}>
-                  <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between">
+                  <div className="flex flex-row items-baseline justify-between gap-2">
                     <div>
                       <span className="font-medium text-slate-900"><bdi>{proj.name}</bdi></span>
                       {proj.role && <span className="text-slate-500 text-xs"> — <bdi>{proj.role}</bdi></span>}
                     </div>
                     {proj.link && (
-                      <span className={`text-[11px] font-normal ${accent.textClass}`} dir="ltr">
+                      <span className={`text-[11px] font-normal shrink-0 ${accent.textClass}`} dir="ltr">
                         {proj.link}
                       </span>
                     )}
@@ -172,7 +172,7 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
         )}
 
         {/* Additional: Certifications & Languages */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-4">
           {visibleSections.certifications && certifications.length > 0 && (
             <section>
               <h2 className={`text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-1.5 ${isRtl ? "font-bold text-xs tracking-normal text-slate-500 border-b border-slate-100 pb-1" : ""}`}>
