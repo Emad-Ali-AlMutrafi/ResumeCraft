@@ -119,10 +119,9 @@ export async function extractDocumentText(
         isScanned = true;
       }
     } catch (err: any) {
-      console.error("PDF parse error:", err?.message);
-      throw new Error(
-        "Could not read this PDF document. The file may be password-protected or corrupted."
-      );
+      console.warn("PDF text parse yielded error, marking as scanned/image document:", err?.message);
+      isScanned = true;
+      text = "";
     }
   } else if (isDocx || isDoc) {
     try {
@@ -157,9 +156,9 @@ export async function extractDocumentText(
 
   const words = text ? text.split(/\s+/).filter(Boolean) : [];
 
-  if (!text || (words.length < 5 && !isScanned)) {
+  if (!isPdf && (!text || words.length < 5)) {
     throw new Error(
-      "No readable text could be found in this resume. If this is a scanned document, please ensure it contains selectable text or try another format."
+      "No readable text could be found in this resume. Please ensure the document contains readable text."
     );
   }
 

@@ -108,7 +108,20 @@ async function startServer() {
         });
       }
 
-      if (!providerConfig || !providerConfig.apiKey || !providerConfig.apiKey.trim()) {
+      // Resolve provider configuration (BYOK or fallback to server GEMINI_API_KEY)
+      let resolvedConfig = providerConfig;
+      if (
+        (!resolvedConfig || !resolvedConfig.apiKey || !resolvedConfig.apiKey.trim()) &&
+        process.env.GEMINI_API_KEY
+      ) {
+        resolvedConfig = {
+          provider: "gemini",
+          apiKey: process.env.GEMINI_API_KEY,
+          model: "gemini-2.5-flash",
+        };
+      }
+
+      if (!resolvedConfig || !resolvedConfig.apiKey || !resolvedConfig.apiKey.trim()) {
         return res.status(400).json({
           success: false,
           errorCode: "NO_PROVIDER",
@@ -133,20 +146,36 @@ async function startServer() {
       try {
         extraction = await extractDocumentText(buffer, fileName, fileType);
       } catch (extractErr: any) {
-        return res.status(400).json({
-          success: false,
-          errorCode: "NO_TEXT",
-          error: extractErr?.message || "Could not read text from this document.",
-        });
+        const isPdf = fileName?.toLowerCase().endsWith(".pdf") || fileType?.includes("pdf");
+        if (isPdf && resolvedConfig.provider === "gemini") {
+          extraction = {
+            text: "",
+            isScanned: true,
+            pageCount: 1,
+            wordCount: 0,
+          };
+        } else {
+          return res.status(400).json({
+            success: false,
+            errorCode: "NO_TEXT",
+            error: extractErr?.message || "Could not read text from this document.",
+          });
+        }
       }
 
-      // Step 2: AI Parsing with BYOK credentials
+      // Step 2: AI Parsing with BYOK or server credentials
       let rawAiJson = "";
       try {
         rawAiJson = await parseResumeWithAI(
           extraction.text,
-          providerConfig,
-          language || "en"
+          resolvedConfig,
+          language || "en",
+          {
+            fileBase64,
+            fileType,
+            fileName,
+            isScanned: extraction.isScanned,
+          }
         );
       } catch (aiErr: any) {
         console.error("AI parse execution error:", aiErr?.message);

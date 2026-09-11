@@ -1,5 +1,13 @@
+import { GoogleGenAI } from "@google/genai";
 import { AIProviderConfig } from "../../lib/ai/types";
 import { normalizeOpenAICompatibleEndpoint } from "../../lib/ai/serverAI";
+
+export interface ParseResumeDocOptions {
+  fileBase64?: string;
+  fileType?: string;
+  fileName?: string;
+  isScanned?: boolean;
+}
 
 /**
  * Constructs the system prompt for high-fidelity resume extraction.
@@ -137,7 +145,8 @@ REQUIRED JSON STRUCTURE:
 export async function parseResumeWithAI(
   documentText: string,
   config: AIProviderConfig,
-  language: "en" | "ar" = "en"
+  language: "en" | "ar" = "en",
+  docOptions?: ParseResumeDocOptions
 ): Promise<string> {
   const { provider, apiKey, model, baseUrl } = config;
 
@@ -199,42 +208,82 @@ export async function parseResumeWithAI(
     const data = await response.json();
     rawJson = data?.choices?.[0]?.message?.content || "";
   } else if (provider === "gemini") {
-    const targetModel = model || "gemini-2.5-flash";
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+    const ai = new GoogleGenAI({ apiKey: apiKey.trim() });
+    const isPdf =
+      Boolean(docOptions?.fileBase64) &&
+      (Boolean(docOptions?.fileType?.includes("pdf")) ||
+        Boolean(docOptions?.fileName?.toLowerCase().endsWith(".pdf")));
+    const shouldUseMultimodalPdf =
+      isPdf && (Boolean(docOptions?.isScanned) || !documentText || documentText.trim().length < 50);
 
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [
+    const contents: any[] = shouldUseMultimodalPdf
+      ? [
           {
             role: "user",
-            parts: [{ text: `${systemPrompt}\n\nTask Input:\n${userPrompt}` }],
+            parts: [
+              {
+                inlineData: {
+                  mimeType: "application/pdf",
+                  data: docOptions!.fileBase64!,
+                },
+              },
+              {
+                text: `${systemPrompt}\n\nTask: Extract all structured information from this attached resume PDF accurately according to the JSON schema:\n\n${userPrompt}`,
+              },
+            ],
           },
-        ],
-        generationConfig: {
-          responseMimeType: "application/json",
-          temperature: 0.1,
-        },
-      }),
-      signal: AbortSignal.timeout(60000),
-    });
+        ]
+      : [
+          {
+            role: "user",
+            parts: [
+              {
+                text: userPrompt,
+              },
+            ],
+          },
+        ];
 
-    if (!response.ok) {
-      let errMsg = `Gemini API error (${response.status})`;
+    const candidateModels = Array.from(
+      new Set([model || "gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-pro"])
+    );
+
+    let lastError: any = null;
+    for (const targetModel of candidateModels) {
       try {
-        const data = await response.json();
-        if (data?.error?.message) {
-          errMsg = data.error.message;
+        const response = await ai.models.generateContent({
+          model: targetModel,
+          contents,
+          config: {
+            systemInstruction: systemPrompt,
+            responseMimeType: "application/json",
+            temperature: 0.1,
+          },
+        });
+        if (response.text) {
+          rawJson = response.text;
+          break;
         }
-      } catch {
-        // ignore
+      } catch (genErr: any) {
+        lastError = genErr;
+        console.warn(`Gemini model ${targetModel} attempt failed:`, genErr?.message);
+        const isOverloaded =
+          genErr?.message?.includes("high demand") ||
+          genErr?.message?.includes("overloaded") ||
+          genErr?.message?.includes("429") ||
+          genErr?.message?.includes("503") ||
+          genErr?.status === 429 ||
+          genErr?.status === 503;
+        if (!isOverloaded) {
+          throw genErr;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 1000));
       }
-      throw new Error(errMsg);
     }
 
-    const data = await response.json();
-    rawJson = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    if (!rawJson && lastError) {
+      throw lastError;
+    }
   } else if (provider === "anthropic") {
     const targetModel = model || "claude-3-5-sonnet-20241022";
     const endpoint = "https://api.anthropic.com/v1/messages";
@@ -275,5 +324,12 @@ export async function parseResumeWithAI(
     throw new Error(`Unsupported AI provider '${provider}'.`);
   }
 
-  return rawJson;
+  let cleaned = (rawJson || "").trim();
+  if (cleaned.startsWith("```json")) {
+    cleaned = cleaned.replace(/^```json\s*/, "").replace(/\s*```$/, "");
+  } else if (cleaned.startsWith("```")) {
+    cleaned = cleaned.replace(/^```\s*/, "").replace(/\s*```$/, "");
+  }
+
+  return cleaned.trim();
 }
