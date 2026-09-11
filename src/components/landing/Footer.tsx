@@ -1,6 +1,7 @@
 import React from "react";
 import { FileText } from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
+import { useAuth } from "../../context/AuthContext";
 
 interface FooterProps {
   onGoToBuilder: () => void;
@@ -9,6 +10,7 @@ interface FooterProps {
 
 export const Footer: React.FC<FooterProps> = ({ onGoToBuilder, onScrollToSection }) => {
   const { t } = useLanguage();
+  const { user } = useAuth();
 
   return (
     <footer className="bg-slate-900 text-slate-400 py-12 border-t border-slate-800 text-xs">
@@ -26,31 +28,33 @@ export const Footer: React.FC<FooterProps> = ({ onGoToBuilder, onScrollToSection
             <button
               type="button"
               onClick={() => onScrollToSection("templates")}
-              className="hover:text-white transition-colors"
+              className="hover:text-white transition-colors cursor-pointer"
             >
               {t.navTemplates}
             </button>
             <button
               type="button"
               onClick={() => onScrollToSection("features")}
-              className="hover:text-white transition-colors"
+              className="hover:text-white transition-colors cursor-pointer"
             >
               {t.navFeatures}
             </button>
             <button
               type="button"
               onClick={() => onScrollToSection("how-it-works")}
-              className="hover:text-white transition-colors"
+              className="hover:text-white transition-colors cursor-pointer"
             >
               {t.navHowItWorks}
             </button>
-            <button
-              type="button"
-              onClick={onGoToBuilder}
-              className="hover:text-white transition-colors"
-            >
-              {t.navBuilder}
-            </button>
+            {user && (
+              <button
+                type="button"
+                onClick={onGoToBuilder}
+                className="hover:text-white transition-colors cursor-pointer"
+              >
+                {t.navBuilder}
+              </button>
+            )}
             <a href="#help" className="hover:text-white transition-colors">
               {t.footerHelp}
             </a>

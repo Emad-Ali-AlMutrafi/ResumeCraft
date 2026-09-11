@@ -1,5 +1,8 @@
 import express, { Request, Response } from "express";
 import path from "path";
+import dotenv from "dotenv";
+
+dotenv.config();
 import { createServer as createViteServer } from "vite";
 import { testProviderConnection, executeProviderAnalysis } from "./src/lib/ai/serverAI";
 import { extractDocumentText } from "./src/services/resume-import/fileTextExtractor";
@@ -28,6 +31,25 @@ async function startServer() {
   // Health check endpoint
   app.get(["/api/health", "/api/health/"], (_req: Request, res: Response) => {
     res.json({ status: "ok", timestamp: new Date().toISOString() });
+  });
+
+  // Supabase Status Endpoint
+  app.get("/api/supabase/status", (_req: Request, res: Response) => {
+    const supabaseUrl =
+      process.env.NEXT_PUBLIC_SUPABASE_URL ||
+      process.env.SUPABASE_URL ||
+      process.env.VITE_SUPABASE_URL ||
+      "https://nchytwttddrwlxaessww.supabase.co";
+    const hasKey = Boolean(
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+      process.env.SUPABASE_ANON_KEY ||
+      process.env.VITE_SUPABASE_ANON_KEY
+    );
+    res.json({
+      configured: Boolean(supabaseUrl && hasKey),
+      projectUrl: supabaseUrl,
+      hasAnonKey: hasKey,
+    });
   });
 
   // Test AI Provider Connection

@@ -2,16 +2,48 @@ import React from "react";
 import { ArrowRight, ArrowLeft, CheckCircle2, Sparkles, FileUp } from "lucide-react";
 import { TemplateId } from "../../types";
 import { useLanguage } from "../../context/LanguageContext";
+import { useAuth } from "../../context/AuthContext";
 
 interface HeroProps {
   onStartBuilding: (templateId?: TemplateId) => void;
   onExploreTemplates: () => void;
   onOpenImportModal?: () => void;
+  onOpenAuthModal?: (mode: "signin" | "signup") => void;
 }
 
-export const Hero: React.FC<HeroProps> = ({ onStartBuilding, onExploreTemplates, onOpenImportModal }) => {
+export const Hero: React.FC<HeroProps> = ({
+  onStartBuilding,
+  onExploreTemplates,
+  onOpenImportModal,
+  onOpenAuthModal,
+}) => {
   const { t, isRtl } = useLanguage();
+  const { user, openAuthModal } = useAuth();
   const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
+
+  const handleBuildMyResume = () => {
+    if (!user) {
+      if (onOpenAuthModal) {
+        onOpenAuthModal("signin");
+      } else {
+        openAuthModal("signin");
+      }
+      return;
+    }
+    onStartBuilding();
+  };
+
+  const handleImportResume = () => {
+    if (!user) {
+      if (onOpenAuthModal) {
+        onOpenAuthModal("signin");
+      } else {
+        openAuthModal("signin");
+      }
+      return;
+    }
+    onOpenImportModal?.();
+  };
 
   return (
     <section className="relative overflow-hidden pt-12 pb-16 md:pt-20 md:pb-24 bg-gradient-to-b from-slate-50 via-white to-slate-50 border-b border-slate-200/70">
@@ -39,8 +71,8 @@ export const Hero: React.FC<HeroProps> = ({ onStartBuilding, onExploreTemplates,
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
               <button
                 type="button"
-                onClick={() => onStartBuilding()}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-md hover:shadow-lg transition-all active:scale-[0.98]"
+                onClick={handleBuildMyResume}
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer"
               >
                 <span>{t.heroCtaBuild}</span>
                 <ArrowIcon className="w-4 h-4" />
@@ -49,7 +81,7 @@ export const Hero: React.FC<HeroProps> = ({ onStartBuilding, onExploreTemplates,
               <button
                 type="button"
                 onClick={onExploreTemplates}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm border border-slate-200 shadow-2xs transition-all"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm border border-slate-200 shadow-2xs transition-all cursor-pointer"
               >
                 <span>{t.heroCtaExplore}</span>
               </button>
@@ -57,11 +89,21 @@ export const Hero: React.FC<HeroProps> = ({ onStartBuilding, onExploreTemplates,
               {onOpenImportModal && (
                 <button
                   type="button"
-                  onClick={onOpenImportModal}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 font-semibold text-sm border border-indigo-200 shadow-2xs transition-all active:scale-[0.98]"
+                  onClick={handleImportResume}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 font-semibold text-sm border border-indigo-200 shadow-2xs transition-all active:scale-[0.98] cursor-pointer"
                 >
                   <FileUp className="w-4 h-4 text-indigo-600" />
                   <span>{isRtl ? "استيراد سيرة" : "Import Resume"}</span>
+                </button>
+              )}
+
+              {!user && onOpenAuthModal && (
+                <button
+                  type="button"
+                  onClick={() => onOpenAuthModal("signup")}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 font-semibold text-sm transition-all cursor-pointer"
+                >
+                  <span>{isRtl ? "إنشاء حساب مجاني" : "Sign Up Free"}</span>
                 </button>
               )}
             </div>

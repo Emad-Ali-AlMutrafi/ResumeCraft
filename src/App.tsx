@@ -24,8 +24,12 @@ import { ResumeBuilder } from "./components/resume/ResumeBuilder";
 import { JobTailorModal } from "./components/resume/tailor/JobTailorModal";
 import { AISettingsModal } from "./components/ai/AISettingsModal";
 import { ResumeImportModal } from "./components/resume/import/ResumeImportModal";
+import { MyResumesModal } from "./components/resume/MyResumesModal";
+import { UserProfileModal } from "./components/auth/UserProfileModal";
+import { AuthModal } from "./components/auth/AuthModal";
 import { ToastContainer, ToastMessage } from "./components/ui/Toast";
 import { useLanguage } from "./context/LanguageContext";
+import { useAuth } from "./context/AuthContext";
 import { exportResumeToPDF, ExportStep } from "./lib/export/pdfExport";
 
 const STORAGE_KEY_RESUME = "resumecraft_data_v1";
@@ -33,9 +37,109 @@ const STORAGE_KEY_THEME = "resumecraft_theme_v1";
 
 export default function App() {
   const { language, isRtl, t } = useLanguage();
+  const { user, openAuthModal, isLoading } = useAuth();
 
-  // Current view: "landing" or "builder" (builder can be accessed or switched anytime)
-  const [currentView, setCurrentView] = useState<ActiveAppView>("builder");
+  // Current view: default to "landing" so visitors see the landing page first
+  const [currentView, setCurrentView] = useState<ActiveAppView>("landing");
+
+  // Helper to detect if current URL targets the builder route
+  const isBuilderUrl = () => {
+    if (typeof window === "undefined") return false;
+    const path = window.location.pathname.toLowerCase();
+    const hash = window.location.hash.toLowerCase();
+    const params = new URLSearchParams(window.location.search);
+    return (
+      path.startsWith("/builder") ||
+      hash === "#builder" ||
+      hash.startsWith("#builder") ||
+      params.get("view") === "builder" ||
+      params.get("tab") === "builder"
+    );
+  };
+
+  // Guarded view switcher: enforces Supabase authentication before accessing the Builder
+  const handleSwitchView = (view: ActiveAppView) => {
+    if (view === "builder") {
+      if (!user) {
+        openAuthModal("signin");
+        addToast({
+          type: "info",
+          title: isRtl ? "تسجيل الدخول مطلوب" : "Sign In Required",
+          description: isRtl
+            ? "يرجى تسجيل الدخول أو إنشاء حساب للوصول إلى محرر السيرة الذاتية."
+            : "Please sign in or create an account to access the resume builder.",
+        });
+        return;
+      }
+      setCurrentView("builder");
+      window.history.replaceState(null, "", "#builder");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      setCurrentView("landing");
+      window.history.replaceState(null, "", window.location.pathname.startsWith("/builder") ? "/" : "#");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  // Route Protection: Prevent unauthorized direct URL access to Builder
+  useEffect(() => {
+    if (isLoading) return;
+
+    if (isBuilderUrl()) {
+      if (user) {
+        setCurrentView("builder");
+      } else {
+        // Unauthenticated access attempt: force landing page, clear URL and trigger auth modal
+        setCurrentView("landing");
+        window.history.replaceState(null, "", window.location.pathname.startsWith("/builder") ? "/" : "#");
+        openAuthModal("signin");
+        addToast({
+          type: "info",
+          title: isRtl ? "تسجيل الدخول مطلوب" : "Sign In Required",
+          description: isRtl
+            ? "يرجى تسجيل الدخول للوصول إلى محرر السيرة الذاتية."
+            : "Please sign in to access the resume builder.",
+        });
+      }
+    } else if (!user && currentView === "builder") {
+      // User signed out while active in builder
+      setCurrentView("landing");
+      window.history.replaceState(null, "", window.location.pathname.startsWith("/builder") ? "/" : "#");
+    }
+  }, [user, isLoading, isRtl]);
+
+  // Listen to browser navigation changes (back/forward or address bar)
+  useEffect(() => {
+    const handleUrlChange = () => {
+      if (isBuilderUrl()) {
+        if (!isLoading) {
+          if (user) {
+            setCurrentView("builder");
+          } else {
+            setCurrentView("landing");
+            window.history.replaceState(null, "", window.location.pathname.startsWith("/builder") ? "/" : "#");
+            openAuthModal("signin");
+            addToast({
+              type: "info",
+              title: isRtl ? "تسجيل الدخول مطلوب" : "Sign In Required",
+              description: isRtl
+                ? "يرجى تسجيل الدخول للوصول إلى محرر السيرة الذاتية."
+                : "Please sign in to access the resume builder.",
+            });
+          }
+        }
+      } else {
+        setCurrentView("landing");
+      }
+    };
+
+    window.addEventListener("hashchange", handleUrlChange);
+    window.addEventListener("popstate", handleUrlChange);
+    return () => {
+      window.removeEventListener("hashchange", handleUrlChange);
+      window.removeEventListener("popstate", handleUrlChange);
+    };
+  }, [user, isLoading, isRtl]);
 
   // Track whether the user has made any custom edits to the resume
   const [hasUserEdited, setHasUserEdited] = useState<boolean>(() => {
@@ -146,6 +250,12 @@ export default function App() {
 
   // Import Resume modal state
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+
+  // Cloud Saved Resumes modal state
+  const [isMyResumesModalOpen, setIsMyResumesModalOpen] = useState(false);
+
+  // User Profile modal state
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
 
   // PDF Export progressive loading states: idle | preparing | generating | downloaded
   const [exportStep, setExportStep] = useState<ExportStep>("idle");
@@ -409,13 +519,23 @@ export default function App() {
     });
   };
 
-  // Switch view from Landing to Builder with optional template pre-selected
+  // Switch view from Landing to Builder with optional template pre-selected (guarded by auth)
   const handleStartBuilding = (templateId?: TemplateId) => {
+    if (!user) {
+      openAuthModal("signin");
+      addToast({
+        type: "info",
+        title: isRtl ? "تسجيل الدخول مطلوب" : "Sign In Required",
+        description: isRtl
+          ? "يرجى تسجيل الدخول أو إنشاء حساب للوصول إلى محرر السيرة الذاتية."
+          : "Please sign in or create an account to access the resume builder.",
+      });
+      return;
+    }
     if (templateId) {
       handleUpdateTheme({ ...theme, templateId });
     }
-    setCurrentView("builder");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    handleSwitchView("builder");
   };
 
   return (
@@ -423,13 +543,15 @@ export default function App() {
       {/* Top Application Bar */}
       <Navbar
         currentView={currentView}
-        onSwitchView={setCurrentView}
+        onSwitchView={handleSwitchView}
         saveStatus={saveStatus}
         currentTemplateId={theme.templateId}
         onOpenTemplateModal={() => setIsTemplateModalOpen(true)}
         onOpenTailorModal={() => setIsTailorModalOpen(true)}
         onOpenAISettings={() => setIsAISettingsModalOpen(true)}
         onOpenImportModal={() => setIsImportModalOpen(true)}
+        onOpenMyResumes={() => setIsMyResumesModalOpen(true)}
+        onOpenProfile={() => setIsProfileModalOpen(true)}
         zoom={zoom}
         onUpdateZoom={setZoom}
         onExportPDF={handleExportPDF}
@@ -446,9 +568,21 @@ export default function App() {
           <LandingPage
             onStartBuilding={handleStartBuilding}
             onOpenImportModal={() => {
-              setCurrentView("builder");
+              if (!user) {
+                openAuthModal("signin");
+                addToast({
+                  type: "info",
+                  title: isRtl ? "تسجيل الدخول مطلوب" : "Sign In Required",
+                  description: isRtl
+                    ? "يرجى تسجيل الدخول أو إنشاء حساب لاستيراد السيرة الذاتية."
+                    : "Please sign in or create an account to import your resume.",
+                });
+                return;
+              }
+              handleSwitchView("builder");
               setIsImportModalOpen(true);
             }}
+            onOpenAuthModal={(mode) => openAuthModal(mode)}
           />
         ) : (
           <ResumeBuilder
@@ -504,6 +638,38 @@ export default function App() {
       <AISettingsModal
         isOpen={isAISettingsModalOpen}
         onClose={() => setIsAISettingsModalOpen(false)}
+        onShowToast={(title, desc, type) =>
+          addToast({ title, description: desc, type: type || "info" })
+        }
+      />
+
+      {/* Cloud-Saved Resumes Modal */}
+      <MyResumesModal
+        isOpen={isMyResumesModalOpen}
+        onClose={() => setIsMyResumesModalOpen(false)}
+        currentResume={resumeData}
+        currentTheme={theme}
+        onLoadResume={(loadedData, loadedTheme) => {
+          handleUpdateResumeData(loadedData);
+          if (loadedTheme) handleUpdateTheme(loadedTheme);
+        }}
+        onShowToast={(title, desc, type) =>
+          addToast({ title, description: desc, type: type || "info" })
+        }
+      />
+
+      {/* User Profile Modal */}
+      <UserProfileModal
+        isOpen={isProfileModalOpen}
+        onClose={() => setIsProfileModalOpen(false)}
+        onOpenMyResumes={() => setIsMyResumesModalOpen(true)}
+        onShowToast={(title, desc, type) =>
+          addToast({ title, description: desc, type: type || "info" })
+        }
+      />
+
+      {/* Supabase Authentication Modal (Sign In / Sign Up) */}
+      <AuthModal
         onShowToast={(title, desc, type) =>
           addToast({ title, description: desc, type: type || "info" })
         }

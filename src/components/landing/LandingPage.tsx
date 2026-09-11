@@ -11,9 +11,14 @@ import { useLanguage } from "../../context/LanguageContext";
 interface LandingPageProps {
   onStartBuilding: (templateId?: TemplateId) => void;
   onOpenImportModal?: () => void;
+  onOpenAuthModal?: (mode: "signin" | "signup") => void;
 }
 
-export const LandingPage: React.FC<LandingPageProps> = ({ onStartBuilding, onOpenImportModal }) => {
+export const LandingPage: React.FC<LandingPageProps> = ({
+  onStartBuilding,
+  onOpenImportModal,
+  onOpenAuthModal,
+}) => {
   const { t, isRtl } = useLanguage();
   const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
 
@@ -31,6 +36,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onStartBuilding, onOpe
         onStartBuilding={onStartBuilding}
         onExploreTemplates={() => scrollToSection("templates")}
         onOpenImportModal={onOpenImportModal}
+        onOpenAuthModal={onOpenAuthModal}
       />
 
       {/* 2. Features Section */}

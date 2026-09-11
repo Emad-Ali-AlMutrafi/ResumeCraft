@@ -20,8 +20,13 @@ import {
   FileSpreadsheet,
   Bot,
   FileUp,
+  User as UserIcon,
+  LogOut,
+  LogIn,
+  UserPlus,
 } from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
+import { useAuth } from "../../context/AuthContext";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 
 interface NavbarProps {
@@ -33,6 +38,8 @@ interface NavbarProps {
   onOpenTailorModal?: () => void;
   onOpenAISettings?: () => void;
   onOpenImportModal?: () => void;
+  onOpenMyResumes?: () => void;
+  onOpenProfile?: () => void;
   zoom?: ZoomLevel;
   onUpdateZoom?: (zoom: ZoomLevel) => void;
   onExportPDF: () => void;
@@ -52,6 +59,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenTailorModal,
   onOpenAISettings,
   onOpenImportModal,
+  onOpenMyResumes,
+  onOpenProfile,
   zoom = 100,
   onUpdateZoom,
   onExportPDF,
@@ -62,15 +71,20 @@ export const Navbar: React.FC<NavbarProps> = ({
   exportStep = "idle",
 }) => {
   const { t, isRtl } = useLanguage();
+  const { user, signOut, openAuthModal } = useAuth();
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
-  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const userMenuRef = useRef<HTMLDivElement>(null);
 
   // Close dropdown on outside click
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
         setIsExportMenuOpen(false);
+      }
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
+        setIsUserMenuOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -84,6 +98,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   const ForwardArrow = isRtl ? ArrowLeft : ArrowRight;
+
+  const userDisplayName =
+    user?.user_metadata?.full_name || user?.email?.split("@")[0] || "User";
+  const userInitial = (userDisplayName[0] || "U").toUpperCase();
 
   return (
     <>
@@ -112,29 +130,31 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
 
             {/* View Switcher Pill */}
-            <div className="hidden sm:flex items-center bg-slate-100 p-0.5 rounded-lg text-xs font-semibold ms-2">
+            <div className="flex items-center bg-slate-100 p-0.5 rounded-lg text-xs font-semibold ms-1 sm:ms-2">
               <button
                 type="button"
                 onClick={() => onSwitchView("landing")}
-                className={`px-2.5 py-1 rounded-md transition-all ${
+                className={`px-2 sm:px-2.5 py-1 rounded-md transition-all ${
                   currentView === "landing"
                     ? "bg-white text-slate-900 shadow-2xs font-bold"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                {t.navFeatures}
+                {isRtl ? "الرئيسية" : "Home"}
               </button>
-              <button
-                type="button"
-                onClick={() => onSwitchView("builder")}
-                className={`px-2.5 py-1 rounded-md transition-all ${
-                  currentView === "builder"
-                    ? "bg-white text-slate-900 shadow-2xs font-bold text-indigo-600"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                {t.navBuilder}
-              </button>
+              {user && (
+                <button
+                  type="button"
+                  onClick={() => onSwitchView("builder")}
+                  className={`px-2 sm:px-2.5 py-1 rounded-md transition-all ${
+                    currentView === "builder"
+                      ? "bg-white text-slate-900 shadow-2xs font-bold text-indigo-600"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {isRtl ? "المحرر" : "Builder"}
+                </button>
+              )}
             </div>
           </div>
 
@@ -174,29 +194,109 @@ export const Navbar: React.FC<NavbarProps> = ({
             </nav>
           )}
 
-          {/* Right Section: Language Switcher + Actions */}
-          <div className="flex items-center gap-2 sm:gap-2.5">
+          {/* Right Section: Language Switcher + Auth + Actions */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
             {/* Language Switcher - Always Visible */}
             <LanguageSwitcher />
 
+            {/* Auth Section: Logged in vs Logged out */}
+            {user ? (
+              <div className="relative" ref={userMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+                  className="inline-flex items-center gap-1.5 p-1 sm:px-2.5 sm:py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-800 text-xs font-semibold transition-colors"
+                >
+                  <div className="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-bold shrink-0 shadow-2xs">
+                    {userInitial}
+                  </div>
+                  <span className="hidden md:inline truncate max-w-[110px]">
+                    {userDisplayName}
+                  </span>
+                  <ChevronDown className="w-3 h-3 text-slate-400" />
+                </button>
+
+                {isUserMenuOpen && (
+                  <div className="absolute end-0 mt-1.5 w-56 rounded-xl bg-white border border-slate-200 shadow-xl py-1.5 z-50 text-start animate-in fade-in zoom-in-95 duration-100">
+                    <div className="px-3.5 py-2.5 border-b border-slate-100">
+                      <div className="font-semibold text-xs text-slate-900 truncate">
+                        {user.user_metadata?.full_name || userDisplayName}
+                      </div>
+                      <div className="text-[11px] text-slate-500 font-mono truncate" dir="ltr">
+                        {user.email}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsUserMenuOpen(false);
+                        onOpenMyResumes?.();
+                      }}
+                      className="w-full px-3.5 py-2 text-start text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer transition-colors"
+                    >
+                      <FileText className="w-3.5 h-3.5 text-indigo-600" />
+                      <span>{isRtl ? "سيرتي الذاتية" : "My Resumes"}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsUserMenuOpen(false);
+                        onOpenProfile?.();
+                      }}
+                      className="w-full px-3.5 py-2 text-start text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer transition-colors"
+                    >
+                      <UserIcon className="w-3.5 h-3.5 text-slate-600" />
+                      <span>{isRtl ? "الملف الشخصي" : "Profile"}</span>
+                    </button>
+
+                    <div className="h-px bg-slate-100 my-1" />
+
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setIsUserMenuOpen(false);
+                        await signOut();
+                      }}
+                      className="w-full px-3.5 py-2 text-start text-xs text-red-600 hover:bg-red-50 flex items-center gap-2 font-medium cursor-pointer transition-colors"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>{isRtl ? "تسجيل الخروج" : "Sign Out"}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => openAuthModal("signin")}
+                  className="px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-slate-950 hover:bg-slate-100/80 transition-colors flex items-center gap-1"
+                >
+                  <LogIn className="w-3.5 h-3.5 sm:hidden text-slate-500" />
+                  <span>{isRtl ? "تسجيل الدخول" : "Sign In"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal("signup")}
+                  className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs shadow-2xs transition-colors"
+                >
+                  <UserPlus className="w-3 h-3 text-slate-300" />
+                  <span>{isRtl ? "إنشاء حساب" : "Sign Up"}</span>
+                </button>
+              </div>
+            )}
+
             {currentView === "landing" ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setIsLoginModalOpen(true)}
-                  className="hidden sm:inline-block px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors"
-                >
-                  {isRtl ? "تسجيل الدخول" : "Log In"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onSwitchView("builder")}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-2xs hover:shadow-xs transition-all"
-                >
-                  <span>{t.heroCtaBuild}</span>
-                  <ForwardArrow className="w-3.5 h-3.5" />
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => onSwitchView("builder")}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-2xs hover:shadow-xs transition-all"
+              >
+                <span>{t.heroCtaBuild}</span>
+                <ForwardArrow className="w-3.5 h-3.5" />
+              </button>
             ) : (
               /* Builder Mode Controls */
               <>
@@ -390,45 +490,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
       </header>
-
-      {/* Lightweight Login Modal */}
-      {isLoginModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-sm w-full p-6 space-y-4 text-start">
-            <div className="text-center">
-              <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center mx-auto mb-2 font-bold shadow-2xs">
-                <FileText className="w-5 h-5" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900">
-                {isRtl ? "مرحباً بك في ريزومي كرافت" : "Welcome to ResumeCraft"}
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {isRtl ? "المزامنة السحابية والتحرير التلقائي مفعلان." : "Cloud sync and local editing are enabled automatically."}
-              </p>
-            </div>
-
-            <div className="space-y-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsLoginModalOpen(false);
-                  onSwitchView("builder");
-                }}
-                className="w-full py-2.5 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-2xs transition-colors"
-              >
-                {isRtl ? "متابعة مع مساحة العمل التجريبية" : "Continue with Demo Workspace"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsLoginModalOpen(false)}
-                className="w-full py-2 px-3 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 font-medium text-xs transition-colors"
-              >
-                {t.cancelBtn}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 };
