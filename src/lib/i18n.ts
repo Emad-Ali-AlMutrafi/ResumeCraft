@@ -893,7 +893,7 @@ export const translations: Record<Language, Translations> = {
   },
 
   ar: {
-    brandName: "ريزومي كرافت",
+    brandName: "سيرتك",
     brandSubtitle: "منصة السير الذاتية السحابية",
     navBuilder: "منشئ السيرة الذاتية",
     navTemplates: "النماذج",
@@ -932,7 +932,7 @@ export const translations: Record<Language, Translations> = {
     featuresEyebrow: "صُمم خصيصاً للباحثين عن التميز المهني",
     featuresTitle: "كل ما تحتاجه لتصميم سيرة ذاتية تؤهلك للمقابلات الوظيفية",
     featuresSubtitle:
-      "وفّر ساعات طويلة من التنسيق اليدوي المرهق. ركّز على إبراز إنجازاتك وخبراتك بينما يتكفل ريزومي كرافت بالتصميم والاتزان البصري.",
+      "وفّر ساعات طويلة من التنسيق اليدوي المرهق. ركّز على إبراز إنجازاتك وخبراتك بينما يتكفل سيرتك بالتصميم والاتزان البصري.",
     featTemplatesTitle: "نماذج احترافية",
     featTemplatesDesc:
       "تصاميم أنيقة مصممة للمسارات المهنية الحديثة، تلبي أعلى معايير الشركات الكبرى وقطاع التقنية.",
@@ -953,7 +953,7 @@ export const translations: Record<Language, Translations> = {
       "تصدير ملفات PDF نقية وجاهزة للطباعة فوراً دون أي علامات مائية على المستند.",
 
     howItWorksEyebrow: "خطوات ثلاث سهلة وميسرة",
-    howItWorksTitle: "كيف يعمل ريزومي كرافت؟",
+    howItWorksTitle: "كيف يعمل سيرتك؟",
     howItWorksSubtitle:
       "انتقل من صفحة فارغة إلى سيرة ذاتية جاهزة للتقديم في أقل من عشر دقائق.",
     step1Num: "01",
@@ -1009,12 +1009,12 @@ export const translations: Record<Language, Translations> = {
     ctaBadge: "احصل على فرص مقابلات أكثر بـ 3 أضعاف",
     ctaTitle: "خطوتك المهنية القادمة تبدأ بسيرة ذاتية استثنائية.",
     ctaDesc:
-      "انضم إلى آلاف المهندسين ومديري المنتجات والقادة الذين طوروا مسارهم الوظيفي باستخدام ريزومي كرافت.",
+      "انضم إلى آلاف المهندسين ومديري المنتجات والقادة الذين طوروا مسارهم الوظيفي باستخدام سيرتك.",
     ctaButton: "ابدأ إنشاء سيرتي الذاتية الآن",
     ctaFree: "مجاني للمعاينة والتحرير الكامل",
     ctaInstant: "تحميل PDF فوري ومباشر",
     footerTagline: "صُمم لنجاح المرشحين ومطابقة أحدث معايير التوظيف العالمية.",
-    footerRights: "شركة ريزومي كرافت للتقنيات. جميع الحقوق محفوظة.",
+    footerRights: "شركة سيرتك للتقنيات. جميع الحقوق محفوظة.",
     footerDesigned: "تم التطوير باحترافية لدعم الباحثين عن عمل حول العالم.",
     footerHelp: "المساعدة",
     footerPrivacy: "الخصوصية",
@@ -1175,7 +1175,7 @@ export const translations: Record<Language, Translations> = {
     noProjectsYet: "لم تتم إضافة مشاريع.",
     deleteProject: "حذف المشروع",
     projectNameLabel: "اسم المشروع",
-    projectNamePlaceholder: "مثال: منصة ريزومي كرافت",
+    projectNamePlaceholder: "مثال: منصة سيرتك",
     projectRoleLabel: "دورك في المشروع",
     projectRolePlaceholder: "مثال: مطور رئيسي / مهندس بنية النظام",
     projectUrlLabel: "رابط المشروع / المستودع",
@@ -1251,7 +1251,7 @@ export const translations: Record<Language, Translations> = {
     tailorToJobBtn: "تخصيص للوظيفة",
     tailorToJobTooltip: "تحليل الوصف الوظيفي ومواءمة سيرتك الذاتية مع المتطلبات",
     tailorModalTitle: "تخصيص سيرتك الذاتية لهذه الوظيفة",
-    tailorModalDesc: "الصق الوصف الوظيفي أدناه وسيقوم ريزومي كرافت بتحليل مدى تطابق سيرتك الذاتية مع الدور واقتراح تحسينات دقيقة.",
+    tailorModalDesc: "الصق الوصف الوظيفي أدناه وسيقوم سيرتك بتحليل مدى تطابق سيرتك الذاتية مع الدور واقتراح تحسينات دقيقة.",
     jobDescriptionLabel: "الوصف الوظيفي",
     jobDescriptionPlaceholder: "الصق نص الإعلان الوظيفي هنا كاملاً، متضمناً المسؤوليات، المهارات المطلوبة، والمؤهلات...",
     jobTitleOptionalLabel: "المسمى الوظيفي المستهدف (اختياري)",
@@ -1298,7 +1298,7 @@ export const translations: Record<Language, Translations> = {
     aiSettingsBtn: "إعدادات الذكاء الاصطناعي",
     aiSettingsTooltip: "إعداد وتخصيص مزود الذكاء الاصطناعي ومفتاحك الخاص",
     aiProviderSectionTitle: "مزود الذكاء الاصطناعي",
-    aiProviderSectionDesc: "قم بربط مزود الذكاء الاصطناعي الخاص بك للاستفادة من أدوات تحليل وتطوير السيرة الذاتية في ريزومي كرافت.",
+    aiProviderSectionDesc: "قم بربط مزود الذكاء الاصطناعي الخاص بك للاستفادة من أدوات تحليل وتطوير السيرة الذاتية في سيرتك.",
     aiProviderSelectLabel: "اختر المزود",
     aiOpenAiLabel: "أوبن إيه آي (OpenAI)",
     aiGeminiLabel: "جيميني (Gemini)",
@@ -1328,7 +1328,7 @@ export const translations: Record<Language, Translations> = {
     aiRemoveKeyBtn: "حذف مفتاح API",
     aiDisconnectConfirm: "هل أنت متأكد من رغبتك في قطع الاتصال وحذف المفتاح من هذا المتصفح؟",
     aiPrivacyTitle: "الخصوصية والأمان",
-    aiPrivacyDesc: "يُستخدم مفتاح API الخاص بك فقط للتواصل المباشر مع مزود الذكاء الاصطناعي الذي اخترته. لا تقوم ريزومي كرافت باستخدام مفتاحك لأي أغراض أخرى.",
+    aiPrivacyDesc: "يُستخدم مفتاح API الخاص بك فقط للتواصل المباشر مع مزود الذكاء الاصطناعي الذي اخترته. لا تقوم منصة سيرتك باستخدام مفتاحك لأي أغراض أخرى.",
     aiProviderNotConfiguredTitle: "لم يتم إعداد مزود الذكاء الاصطناعي",
     aiProviderNotConfiguredDesc: "لاستخدام ميزة مواءمة السيرة الذاتية مع تحليل ذكي حقيقي، يرجى ربط مفتاح OpenAI أو Gemini أو المزود المخصص.",
     aiConfigureProviderBtn: "إعداد مزود الذكاء الاصطناعي",
