@@ -78,7 +78,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onShowToast }) 
       if (mode === "signin") {
         const result = await signIn(email.trim(), password);
         if (result.error) {
-          setError(result.error);
+          const rawErr = result.error.toLowerCase();
+          if (isRtl) {
+            if (rawErr.includes("invalid login credentials")) {
+              setError("بيانات الدخول غير مطابقة. كلمة المرور التي أدخلتها غير صحيحة، يرجى التحقق من كلمة المرور.");
+            } else if (rawErr.includes("email not confirmed")) {
+              setError("البريد الإلكتروني لم يتم تأكيده بعد. يرجى تفعيل الرابط المرسل إلى بريدك أو مراجعة إعدادات Supabase.");
+            } else {
+              setError(result.error);
+            }
+          } else {
+            setError(result.error);
+          }
         } else {
           onShowToast?.(
             isRtl ? "تم تسجيل الدخول" : "Signed In",
@@ -91,7 +102,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onShowToast }) 
       } else {
         const result = await signUp(email.trim(), password, fullName.trim());
         if (result.error) {
-          setError(result.error);
+          const rawErr = result.error.toLowerCase();
+          if (isRtl && rawErr.includes("user already registered")) {
+            setError("هذا البريد مسجل مسبقاً، يمكنك تسجيل الدخول مباشرة.");
+          } else {
+            setError(result.error);
+          }
         } else {
           setSuccessMessage(
             result.message ||
@@ -133,10 +149,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onShowToast }) 
               <h3 className="text-base font-bold text-slate-900">
                 {mode === "signin"
                   ? isRtl
-                    ? "تسجيل الدخول"
-                    : "Sign In to ResumeCraft"
+                    ? "تسجيل الدخول إلى سيرتك"
+                    : "Sign In to Seeratuk"
                   : isRtl
-                  ? "إنشاء حساب جديد"
+                  ? "إنشاء حساب جديد في سيرتك"
                   : "Create an Account"}
               </h3>
               <p className="text-[11px] text-slate-500">

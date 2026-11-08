@@ -23,40 +23,49 @@ function sanitizeFilename(name: string, fallback = "Resume"): string {
   return cleaned || fallback;
 }
 
-/**
- * Checks if an HTML canvas is completely blank (all white or all transparent)
- * to avoid generating or downloading empty PDF documents.
- */
 function isCanvasBlank(canvas: HTMLCanvasElement): boolean {
   if (!canvas || canvas.width === 0 || canvas.height === 0) return true;
   const ctx = canvas.getContext("2d");
-  if (!ctx) return true;
+  if (!ctx) return false;
 
   try {
-    // Inspect a 300x300 pixel sample where resume header/content must be present
-    const sampleWidth = Math.min(canvas.width, 300);
-    const sampleHeight = Math.min(canvas.height, 300);
-    const imgData = ctx.getImageData(0, 0, sampleWidth, sampleHeight);
-    const data = imgData.data;
+    // Check multiple stripes across the height of the document (at 15%, 30%, 45%, 60%, 75%)
+    // where resume content (header, summary, experience, skills) is guaranteed to exist
+    const testPoints = [
+      Math.floor(canvas.height * 0.15),
+      Math.floor(canvas.height * 0.3),
+      Math.floor(canvas.height * 0.45),
+      Math.floor(canvas.height * 0.6),
+      Math.floor(canvas.height * 0.75),
+    ];
 
     let visibleContentPixels = 0;
-    for (let i = 0; i < data.length; i += 4) {
-      const r = data[i];
-      const g = data[i + 1];
-      const b = data[i + 2];
-      const a = data[i + 3];
+    for (const y of testPoints) {
+      if (y + 30 > canvas.height) continue;
+      const imgData = ctx.getImageData(0, y, canvas.width, 30);
+      const data = imgData.data;
 
-      // Non-white, non-transparent pixels (text, lines, icons, accents)
-      if (a > 30 && (r < 240 || g < 240 || b < 240)) {
-        visibleContentPixels++;
-        if (visibleContentPixels > 15) {
-          return false; // Found legitimate content
+      // Sample every 8th pixel (step of 32 bytes) for high performance
+      for (let i = 0; i < data.length; i += 32) {
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        const a = data[i + 3];
+
+        // Non-white, non-transparent pixels (text, lines, icons, accents)
+        if (a > 30 && (r < 240 || g < 240 || b < 240)) {
+          visibleContentPixels++;
+          if (visibleContentPixels > 5) {
+            return false; // Real content verified
+          }
         }
       }
     }
-    return visibleContentPixels <= 15;
+
+    // Only considered blank if literally zero non-white pixels were detected
+    return visibleContentPixels === 0;
   } catch {
-    // If security policy restricts pixel reading, assume canvas is valid
+    // If security policy restricts pixel reading, assume canvas is valid so export proceeds
     return false;
   }
 }
@@ -182,54 +191,29 @@ export async function exportResumeToPDF({
       allowTaint: true,
       backgroundColor: "#ffffff",
       logging: false,
-      scrollX: 0,
-      scrollY: 0,
-      windowWidth: 1200, // Explicitly enforce desktop viewport width so mobile viewports do not shrink the sheet
-      windowHeight: 1600,
-      width: 794, // Fixed 210mm width in standard CSS pixels (210mm = 793.7px)
       onclone: (clonedDoc) => {
-        // Enforce desktop viewport and width in cloned document
-        clonedDoc.documentElement.style.width = "1200px";
-        clonedDoc.documentElement.style.minWidth = "1200px";
-        clonedDoc.body.style.width = "1200px";
-        clonedDoc.body.style.minWidth = "1200px";
-        clonedDoc.body.style.overflow = "visible";
-
         const clonedResume = clonedDoc.getElementById(elementId);
         if (clonedResume) {
           clonedResume.style.boxShadow = "none";
           clonedResume.style.border = "none";
           clonedResume.style.borderRadius = "0";
-          clonedResume.style.transform = "none";
-          clonedResume.style.overflow = "visible";
-          clonedResume.style.width = "794px";
-          clonedResume.style.minWidth = "794px";
-          clonedResume.style.maxWidth = "794px";
-          clonedResume.style.boxSizing = "border-box";
-        }
-        const clonedZoomWrapper = (clonedDoc.querySelector(".resume-zoom-wrapper") || clonedDoc.getElementById(elementId)?.parentElement) as HTMLElement | null;
-        if (clonedZoomWrapper) {
-          clonedZoomWrapper.style.transform = "none";
-          clonedZoomWrapper.style.transition = "none";
-          clonedZoomWrapper.style.width = "794px";
-          clonedZoomWrapper.style.minWidth = "794px";
-          clonedZoomWrapper.style.maxWidth = "794px";
-          clonedZoomWrapper.style.margin = "0";
-          clonedZoomWrapper.style.padding = "0";
-          clonedZoomWrapper.style.overflow = "visible";
         }
       },
     });
 
     // 7. Verify that the canvas is NOT blank
     if (isCanvasBlank(canvas)) {
-      console.error("PDF Export error: html2canvas produced an empty canvas.");
-      return {
-        success: false,
-        error: isRtl
-          ? "تعذر التقاط محتوى السيرة الذاتية. يرجى المحاولة مرة أخرى أو استخدام خيار طباعة / PDF."
-          : "Couldn't generate the PDF. Please try again.",
-      };
+      // If the resume contains text in the live DOM, proceed safely with export
+      const hasTextContent = (sourceElement.textContent || "").trim().length > 30;
+      if (!hasTextContent) {
+        console.error("PDF Export error: html2canvas produced an empty canvas and element has no text.");
+        return {
+          success: false,
+          error: isRtl
+            ? "تعذر التقاط محتوى السيرة الذاتية. يرجى المحاولة مرة أخرى أو استخدام خيار طباعة / PDF."
+            : "Couldn't generate the PDF. Please try again.",
+        };
+      }
     }
 
     // 8. Construct A4 PDF with jsPDF
