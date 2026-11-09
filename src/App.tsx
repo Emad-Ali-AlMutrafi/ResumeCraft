@@ -37,6 +37,7 @@ import { MyResumesModal } from "./components/resume/MyResumesModal";
 import { UserProfileModal } from "./components/auth/UserProfileModal";
 import { AuthModal } from "./components/auth/AuthModal";
 import { ToastContainer, ToastMessage } from "./components/ui/Toast";
+import { ExportPDFModal } from "./components/resume/ExportPDFModal";
 import { useLanguage } from "./context/LanguageContext";
 import { useAuth } from "./context/AuthContext";
 import { exportResumeToPDF, ExportStep } from "./lib/export/pdfExport";
@@ -290,6 +291,9 @@ export default function App() {
   const [exportStep, setExportStep] = useState<ExportStep>("idle");
   const isExporting = exportStep !== "idle";
 
+  // PDF Export Options modal state (Choose vector selectable text or direct download)
+  const [isExportPDFModalOpen, setIsExportPDFModalOpen] = useState(false);
+
   // Toasts
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -397,8 +401,20 @@ export default function App() {
     }
   };
 
-  // Action: Export PDF (Direct vector-quality PDF file download with jsPDF & html2canvas)
-  const handleExportPDF = async () => {
+  // Action: Open PDF export choice dialog
+  const handleOpenExportPDFModal = async () => {
+    // If on landing page, ensure builder view is mounted first
+    if (currentView !== "builder") {
+      setCurrentView("builder");
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    setIsExportPDFModalOpen(true);
+  };
+
+  // Action: Direct vector-quality PDF file download with jsPDF & html2canvas
+  const handleDirectDownloadPDF = async () => {
+    setIsExportPDFModalOpen(false);
+
     // Prevent multiple simultaneous export operations
     if (exportStep !== "idle") return;
 
@@ -441,8 +457,8 @@ export default function App() {
           description:
             result.error ||
             (isRtl
-              ? "تعذر إنشاء ملف PDF. يرجى المحاولة مرة أخرى أو استخدام خيار طباعة / PDF."
-              : "Couldn't generate the PDF. Please try again."),
+              ? "تعذر إنشاء ملف PDF. يرجى استخدام خيار حفظ كـ PDF نصي (موصى به)."
+              : "Couldn't generate the PDF. Please try the vector print option."),
         });
       }
     } catch (err) {
@@ -452,23 +468,49 @@ export default function App() {
         type: "error",
         title: isRtl ? "تعذر إنشاء ملف PDF" : "PDF Export Failed",
         description: isRtl
-          ? "حدث خطأ أثناء إنشاء الملف، يرجى المحاولة مرة أخرى أو استخدام خيار الطباعة."
+          ? "حدث خطأ أثناء إنشاء الملف، يرجى استخدام خيار حفظ كـ PDF نصي."
           : "Couldn't generate the PDF. Please try again.",
       });
     }
   };
 
-  // Action: Print Resume directly via browser print engine
+  // Action: Save as 100% vector selectable text PDF (via browser print engine)
   const handlePrintResume = async () => {
+    setIsExportPDFModalOpen(false);
+
     if (currentView !== "builder") {
       setCurrentView("builder");
       await new Promise((r) => setTimeout(r, 200));
     }
 
+    // Set page title so browser proposes a beautiful filename (e.g. سيرة_ذاتية_عماد_علي_المطرفي.pdf)
+    const prevTitle = document.title;
+    const cleanName = (resumeData.personalInfo.fullName || (isRtl ? "السيرة_الذاتية" : "Resume"))
+      .trim()
+      .replace(/[\/\?<>\\:\*\|":]/g, "_")
+      .replace(/\s+/g, "_");
+    const suggestedFileName = isRtl ? `سيرة_ذاتية_${cleanName}` : `Resume_${cleanName}`;
+    document.title = suggestedFileName;
+
+    addToast({
+      type: "info",
+      title: isRtl ? "تصدير PDF نصي عالي النقاء" : "Saving Selectable Vector PDF",
+      description: isRtl
+        ? 'في نافذة الطباعة، اختر الوجهة: "حفظ بتنسيق PDF" (Save as PDF) ثم اضغط حفظ.'
+        : 'In the print dialog, select Destination: "Save as PDF" and click Save.',
+    });
+
     try {
-      window.print();
+      // Small timeout to allow toast and title update to complete before opening print dialog
+      setTimeout(() => {
+        window.print();
+        setTimeout(() => {
+          document.title = prevTitle;
+        }, 1000);
+      }, 300);
     } catch {
-      handleExportPDF();
+      document.title = prevTitle;
+      handleDirectDownloadPDF();
     }
   };
 
@@ -581,7 +623,7 @@ export default function App() {
         onOpenProfile={() => setIsProfileModalOpen(true)}
         zoom={zoom}
         onUpdateZoom={setZoom}
-        onExportPDF={handleExportPDF}
+        onExportPDF={handleOpenExportPDFModal}
         onPrintResume={handlePrintResume}
         onExportJSON={handleExportJSON}
         onExportText={handleExportText}
@@ -626,7 +668,8 @@ export default function App() {
             onOpenTailorModal={() => setIsTailorModalOpen(true)}
             onOpenAISettings={() => setIsAISettingsModalOpen(true)}
             onOpenImportModal={() => setIsImportModalOpen(true)}
-            onExportPDF={handleExportPDF}
+            onExportPDF={handleOpenExportPDFModal}
+            onPrintResume={handlePrintResume}
             isExporting={isExporting}
             exportStep={exportStep}
           />
@@ -700,6 +743,15 @@ export default function App() {
         onShowToast={(title, desc, type) =>
           addToast({ title, description: desc, type: type || "info" })
         }
+      />
+
+      {/* PDF Export Choice Modal (Selectable Text Vector PDF vs Direct Download) */}
+      <ExportPDFModal
+        isOpen={isExportPDFModalOpen}
+        onClose={() => setIsExportPDFModalOpen(false)}
+        onExportSelectableText={handlePrintResume}
+        onExportDirectDownload={handleDirectDownloadPDF}
+        isDirectExporting={isExporting}
       />
 
       {/* Toast Notification Layer */}

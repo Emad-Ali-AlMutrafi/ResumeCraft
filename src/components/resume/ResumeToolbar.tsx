@@ -9,6 +9,7 @@ import {
   Download,
   RefreshCw,
   FileUp,
+  Printer,
 } from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
 
@@ -20,6 +21,7 @@ interface ResumeToolbarProps {
   onResetData?: () => void;
   onLoadArabicData?: () => void;
   onExportPDF?: () => void;
+  onPrintResume?: () => void;
   isExporting?: boolean;
   exportStep?: "idle" | "preparing" | "generating" | "downloaded";
   onOpenImport?: () => void;
@@ -33,6 +35,7 @@ export const ResumeToolbar: React.FC<ResumeToolbarProps> = ({
   onResetData,
   onLoadArabicData,
   onExportPDF,
+  onPrintResume,
   isExporting = false,
   exportStep = "idle",
   onOpenImport,
@@ -185,6 +188,21 @@ export const ResumeToolbar: React.FC<ResumeToolbarProps> = ({
             <FileUp className="w-3.5 h-3.5 text-indigo-600" />
             <span className="hidden sm:inline">
               {isRtl ? "استيراد" : "Import"}
+            </span>
+          </button>
+        )}
+
+        {/* PDF Selectable Text (Vector Print) button */}
+        {onPrintResume && (
+          <button
+            type="button"
+            onClick={onPrintResume}
+            title={isRtl ? "حفظ كـ PDF نصي فائق النقاء (قابل للتحديد ومتوافق مع ATS)" : "Save as Selectable Vector PDF (ATS Friendly)"}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/90 rounded-md shadow-2xs transition-all active:scale-98"
+          >
+            <Printer className="w-3.5 h-3.5 text-indigo-600" />
+            <span className="hidden sm:inline">
+              {isRtl ? "PDF نصي (قابل للتحديد)" : "Selectable PDF"}
             </span>
           </button>
         )}

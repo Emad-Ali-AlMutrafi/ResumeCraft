@@ -22,6 +22,7 @@ interface ResumeBuilderProps {
   onOpenAISettings?: () => void;
   onOpenImportModal?: () => void;
   onExportPDF?: () => void;
+  onPrintResume?: () => void;
   isExporting?: boolean;
   exportStep?: "idle" | "preparing" | "generating" | "downloaded";
 }
@@ -41,6 +42,7 @@ export const ResumeBuilder: React.FC<ResumeBuilderProps> = ({
   onOpenAISettings,
   onOpenImportModal,
   onExportPDF,
+  onPrintResume,
   isExporting = false,
   exportStep = "idle",
 }) => {
@@ -175,6 +177,7 @@ export const ResumeBuilder: React.FC<ResumeBuilderProps> = ({
               onResetData={onResetData}
               onLoadArabicData={onLoadArabicData}
               onExportPDF={onExportPDF}
+              onPrintResume={onPrintResume}
               isExporting={isExporting}
               exportStep={exportStep}
               onOpenImport={onOpenImportModal}
