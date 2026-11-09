@@ -444,10 +444,17 @@ export const Navbar: React.FC<NavbarProps> = ({
                         }}
                         className="w-full px-3.5 py-2 text-start text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 flex items-center gap-2 font-medium"
                       >
-                        <Printer className="w-4 h-4 text-slate-500 shrink-0" />
+                        <Printer className="w-4 h-4 text-indigo-600 shrink-0" />
                         <div>
-                          <div className="font-semibold">{t.printPdfBtn}</div>
-                          <div className="text-[10px] text-slate-400">{isRtl ? "طباعة أو حفظ عبر المتصفح" : "Browser print dialog"}</div>
+                          <div className="font-semibold text-indigo-900 flex items-center gap-1.5">
+                            <span>{isRtl ? "PDF نصي (متوافق مع ATS)" : "Selectable PDF (ATS)"}</span>
+                            <span className="text-[9px] bg-emerald-100 text-emerald-700 px-1.5 py-0.2 rounded font-bold">
+                              {isRtl ? "موصى به" : "Recommended"}
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-slate-400">
+                            {isRtl ? "نص حقيقي قابل للتحديد والنسخ 100%" : "100% vector selectable text"}
+                          </div>
                         </div>
                       </button>
 
