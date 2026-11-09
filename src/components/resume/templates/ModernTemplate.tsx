@@ -193,15 +193,15 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
             </h2>
             <div className="space-y-2.5">
               {projects.map((proj) => (
-                <div key={proj.id}>
+                <div key={proj.id} className="break-inside-avoid">
                   <div className="flex flex-row items-baseline justify-between gap-2">
                     <div>
                       <span className="font-bold text-slate-900"><bdi>{proj.name}</bdi></span>
                       {proj.role && <span className="text-slate-600 font-medium"> — <bdi>{proj.role}</bdi></span>}
                       {proj.technologies && (
-                        <span className="text-xs text-slate-500 ms-1.5 font-normal" dir="ltr">
+                        <bdi className="text-xs text-slate-500 ms-1.5 font-normal" dir="ltr">
                           [{proj.technologies}]
-                        </span>
+                        </bdi>
                       )}
                     </div>
                     {proj.link && (
@@ -210,7 +210,7 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-700 mt-0.5 leading-snug" dir="auto">{proj.description}</p>
+                  <p className="text-xs text-slate-700 mt-1 leading-relaxed" dir="auto">{proj.description}</p>
                 </div>
               ))}
             </div>

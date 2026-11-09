@@ -169,4 +169,14 @@ html {
     page-break-after: auto;
     break-after: auto;
   }
+
+  /* Prevent page cuts inside resume sections and list entries */
+  #printable-resume section,
+  #printable-resume .break-inside-avoid,
+  #printable-resume .space-y-2\.5 > div,
+  #printable-resume .space-y-3 > div,
+  #printable-resume .space-y-2 > div {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
 }
