@@ -114,10 +114,11 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
                     </div>
                   </div>
                   {exp.bullets && exp.bullets.length > 0 && (
-                    <ul className="mt-1.5 space-y-1 list-disc list-outside ms-4 text-slate-700">
+                    <ul className="mt-1.5 space-y-1 text-slate-700">
                       {exp.bullets.filter(b => b.trim()).map((bullet, idx) => (
-                        <li key={idx} className="leading-snug" dir="auto">
-                          {bullet}
+                        <li key={idx} className="flex items-start gap-2 leading-snug">
+                          <span className="text-slate-400 text-xs leading-none mt-1 select-none shrink-0" aria-hidden="true">•</span>
+                          <span className="flex-1" dir="auto">{bullet}</span>
                         </li>
                       ))}
                     </ul>

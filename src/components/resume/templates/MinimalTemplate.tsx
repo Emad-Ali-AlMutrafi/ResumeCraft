@@ -86,10 +86,11 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
                     </div>
                   </div>
                   {exp.bullets && exp.bullets.length > 0 && (
-                    <ul className="mt-1.5 space-y-1 list-disc list-outside ms-3.5 text-slate-600 font-light">
+                    <ul className="mt-1.5 space-y-1 text-slate-600 font-light">
                       {exp.bullets.filter(b => b.trim()).map((bullet, idx) => (
-                        <li key={idx} className="leading-relaxed" dir="auto">
-                          {bullet}
+                        <li key={idx} className="flex items-start gap-2 leading-relaxed">
+                          <span className="text-slate-400 text-xs leading-none mt-1 select-none shrink-0" aria-hidden="true">•</span>
+                          <span className="flex-1" dir="auto">{bullet}</span>
                         </li>
                       ))}
                     </ul>

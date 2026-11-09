@@ -90,10 +90,11 @@ export const ExecutiveTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
                     </div>
                   </div>
                   {exp.bullets && exp.bullets.length > 0 && (
-                    <ul className="mt-1 space-y-0.5 list-disc list-outside ms-4 text-slate-800">
+                    <ul className="mt-1 space-y-0.5 text-slate-800">
                       {exp.bullets.filter(b => b.trim()).map((bullet, idx) => (
-                        <li key={idx} className="leading-snug" dir="auto">
-                          {bullet}
+                        <li key={idx} className="flex items-start gap-2 leading-snug">
+                          <span className="text-slate-500 text-xs leading-none mt-1 select-none shrink-0" aria-hidden="true">•</span>
+                          <span className="flex-1" dir="auto">{bullet}</span>
                         </li>
                       ))}
                     </ul>
