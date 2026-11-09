@@ -249,12 +249,25 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
                 <span className="h-px flex-1 bg-slate-200"></span>
               </h2>
               <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                {languages.map((lang) => (
-                  <div key={lang.id} className="text-slate-800">
-                    <span className="font-semibold"><bdi>{lang.language}</bdi>:</span>{" "}
-                    <span className="text-slate-600"><bdi>{lang.proficiency}</bdi></span>
-                  </div>
-                ))}
+                {languages.map((lang) => {
+                  const displayLevel =
+                    lang.proficiency === "Native"
+                      ? t.langNative
+                      : lang.proficiency === "Fluent"
+                      ? t.langFluent
+                      : lang.proficiency === "Proficient"
+                      ? t.langProficient
+                      : lang.proficiency === "Conversational"
+                      ? t.langConversational
+                      : lang.proficiency;
+
+                  return (
+                    <div key={lang.id} className="text-slate-800">
+                      <span className="font-semibold"><bdi>{lang.language}</bdi>:</span>{" "}
+                      <span className="text-slate-600"><bdi>{displayLevel}</bdi></span>
+                    </div>
+                  );
+                })}
               </div>
             </section>
           )}

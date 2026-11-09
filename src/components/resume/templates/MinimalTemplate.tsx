@@ -196,12 +196,25 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
                 {t.languagesSectionTitle}
               </h2>
               <div className="text-xs text-slate-600 font-light">
-                {languages.map((l, i) => (
-                  <span key={l.id}>
-                    <span className="font-medium text-slate-900"><bdi>{l.language}</bdi></span> (<bdi>{l.proficiency}</bdi>)
-                    {i < languages.length - 1 ? ", " : ""}
-                  </span>
-                ))}
+                {languages.map((l, i) => {
+                  const displayLevel =
+                    l.proficiency === "Native"
+                      ? t.langNative
+                      : l.proficiency === "Fluent"
+                      ? t.langFluent
+                      : l.proficiency === "Proficient"
+                      ? t.langProficient
+                      : l.proficiency === "Conversational"
+                      ? t.langConversational
+                      : l.proficiency;
+
+                  return (
+                    <span key={l.id}>
+                      <span className="font-medium text-slate-900"><bdi>{l.language}</bdi></span> (<bdi>{displayLevel}</bdi>)
+                      {i < languages.length - 1 ? ", " : ""}
+                    </span>
+                  );
+                })}
               </div>
             </section>
           )}

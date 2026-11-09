@@ -319,6 +319,10 @@ export interface Translations {
   langFluent: string;
   langProficient: string;
   langConversational: string;
+  langCustomFreeText: string;
+  langCustomPlaceholder: string;
+  switchToPreset: string;
+  switchToCustom: string;
   deleteLanguage: string;
 
   // Resume Document Section Headings (A4 Template Renderers)
@@ -769,6 +773,10 @@ export const translations: Record<Language, Translations> = {
     langFluent: "Fluent",
     langProficient: "Proficient",
     langConversational: "Conversational",
+    langCustomFreeText: "✏️ Custom (Free text)...",
+    langCustomPlaceholder: "Type level (e.g. B2, Advanced)...",
+    switchToPreset: "Back to preset options",
+    switchToCustom: "Free text writing",
     deleteLanguage: "Delete language",
 
     resumeSummaryTitle: "Professional Summary",
@@ -1216,6 +1224,10 @@ export const translations: Record<Language, Translations> = {
     langFluent: "طلاقة تامة",
     langProficient: "متقدم ومتقن",
     langConversational: "مستوى محادثة",
+    langCustomFreeText: "✏️ كتابة حرة (مستوى مخصص)...",
+    langCustomPlaceholder: "اكتب المستوى هنا (مثال: C1، مبتدئ)...",
+    switchToPreset: "العودة للخيارات الجاهزة",
+    switchToCustom: "كتابة حرة",
     deleteLanguage: "حذف اللغة",
 
     resumeSummaryTitle: "النبذة المهنية",

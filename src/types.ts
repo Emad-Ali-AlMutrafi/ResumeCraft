@@ -57,7 +57,7 @@ export interface CertificationItem {
 export interface LanguageItem {
   id: string;
   language: string;
-  proficiency: "Native" | "Fluent" | "Proficient" | "Conversational";
+  proficiency: string;
 }
 
 export interface AwardItem {

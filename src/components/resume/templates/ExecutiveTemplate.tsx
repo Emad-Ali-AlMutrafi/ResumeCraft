@@ -210,12 +210,25 @@ export const ExecutiveTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
               </h2>
             </div>
             <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-800">
-              {languages.map((l) => (
-                <div key={l.id}>
-                  <span className="font-semibold"><bdi>{l.language}</bdi>:</span>{" "}
-                  <span className="text-slate-600"><bdi>{l.proficiency}</bdi></span>
-                </div>
-              ))}
+              {languages.map((l) => {
+                const displayLevel =
+                  l.proficiency === "Native"
+                    ? t.langNative
+                    : l.proficiency === "Fluent"
+                    ? t.langFluent
+                    : l.proficiency === "Proficient"
+                    ? t.langProficient
+                    : l.proficiency === "Conversational"
+                    ? t.langConversational
+                    : l.proficiency;
+
+                return (
+                  <div key={l.id}>
+                    <span className="font-semibold"><bdi>{l.language}</bdi>:</span>{" "}
+                    <span className="text-slate-600"><bdi>{displayLevel}</bdi></span>
+                  </div>
+                );
+              })}
             </div>
           </section>
         )}
