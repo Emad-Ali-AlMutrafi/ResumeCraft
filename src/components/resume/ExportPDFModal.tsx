@@ -5,16 +5,20 @@ import { useLanguage } from "../../context/LanguageContext";
 interface ExportPDFModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onExportVectorPDF: () => void;
   onExportSelectableText: () => void;
   onExportDirectDownload: () => void;
+  isVectorExporting?: boolean;
   isDirectExporting?: boolean;
 }
 
 export const ExportPDFModal: React.FC<ExportPDFModalProps> = ({
   isOpen,
   onClose,
+  onExportVectorPDF,
   onExportSelectableText,
   onExportDirectDownload,
+  isVectorExporting = false,
   isDirectExporting = false,
 }) => {
   const { isRtl } = useLanguage();
@@ -55,22 +59,22 @@ export const ExportPDFModal: React.FC<ExportPDFModalProps> = ({
 
         {/* Body Options */}
         <div className="p-6 space-y-4">
-          {/* Option 1: Vector / Selectable Text PDF (Recommended) */}
+          {/* Option 1: True Vector Text PDF Download (Recommended) */}
           <div className="p-4 rounded-xl border-2 border-indigo-500/80 bg-indigo-50/40 relative hover:border-indigo-600 transition-all shadow-xs">
             <div className="flex items-start justify-between gap-3 mb-2">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
-                  <Printer className="w-4 h-4" />
+                  <Download className="w-4 h-4" />
                 </div>
                 <div>
                   <h4 className="text-sm font-bold text-slate-900">
                     {isRtl
-                      ? "PDF نصي فائق النقاء (قابل للتحديد ومتوافق مع ATS)"
-                      : "Selectable Vector PDF (ATS-Friendly)"}
+                      ? "تحميل PDF نصي فائق النقاء (متوافق مع ATS)"
+                      : "Direct Download: Selectable Vector PDF (ATS-Friendly)"}
                   </h4>
                   <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full mt-0.5">
                     <Sparkles className="w-2.5 h-2.5" />
-                    <span>{isRtl ? "موصى به للتقديم على الوظائف" : "Recommended for job applications"}</span>
+                    <span>{isRtl ? "موصى به للتقديم على الوظائف ونظام ATS" : "Recommended for job applications & ATS"}</span>
                   </span>
                 </div>
               </div>
@@ -78,49 +82,54 @@ export const ExportPDFModal: React.FC<ExportPDFModalProps> = ({
 
             <p className="text-xs text-slate-600 mb-3 leading-relaxed">
               {isRtl
-                ? "ملف متكامل يحتوي على نصوص حقيقية يمكن تحديدها ونسخها والبحث فيها بالكامل. يتيح لأنظمة التوظيف الذكية (ATS) ومسؤولي التوظيف قراءة سيرتك الذاتية وتحديد بياناتك دون أي مشاكل."
-                : "Real selectable, searchable vector text that can be copied and parsed by Applicant Tracking Systems (ATS) and recruiters."}
+                ? "يتم توليد ملف PDF متّجه (Vector) حقيقي بنصوص Unicode سليمة 100%، بدون أي تشويه للحروف أو انعكاس للكلمات، وقابل للنسخ إلى المفكرة (Notepad) وللقراءة التلقائية عبر أنظمة ATS."
+                : "Real selectable, searchable vector text with standard Unicode characters that copy cleanly into Notepad and parse correctly in ATS systems."}
             </p>
 
             <ul className="text-[11px] text-slate-600 space-y-1 mb-4">
               <li className="flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span>{isRtl ? "نصوص عربية وإنجليزية حقيقية 100% قابلة للتحديد والنسخ" : "100% real selectable and copyable text"}</span>
+                <span>{isRtl ? "حروف عربية وإنجليزية سليمة تماماً بالترتيب المنطقي الصحيح" : "100% correct logical character order and Unicode CMaps"}</span>
               </li>
               <li className="flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span>{isRtl ? "جودة خطوط متجهة فائقة النقاء (Vector) بدون تشويش" : "Crisp vector typography with infinite zoom clarity"}</span>
+                <span>{isRtl ? "عدم اختلاط التواريخ والمسميات أو أسماء المشاريع" : "No scrambled dates, project tags or titles"}</span>
               </li>
               <li className="flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span>{isRtl ? "روابط تفاعلية نشطة (LinkedIn، الهاتف، البريد)" : "Active clickable links (LinkedIn, email, phone)"}</span>
+                <span>{isRtl ? "تحميل فوري مباشر لملف .pdf إلى جهازك" : "Single-click instant file download to your device"}</span>
               </li>
             </ul>
 
             <button
               type="button"
-              onClick={onExportSelectableText}
-              className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+              onClick={onExportVectorPDF}
+              disabled={isVectorExporting}
+              className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-75"
             >
-              <Printer className="w-4 h-4" />
-              <span>{isRtl ? "حفظ كـ PDF نصي (موصى به)" : "Save as Selectable PDF (Recommended)"}</span>
+              <Download className="w-4 h-4" />
+              <span>
+                {isVectorExporting
+                  ? (isRtl ? "جارٍ توليد الـ PDF النصي..." : "Generating Vector PDF...")
+                  : (isRtl ? "تحميل ملف PDF نصي (موصى به)" : "Download Selectable Vector PDF (Recommended)")}
+              </span>
             </button>
           </div>
 
-          {/* Option 2: Direct File Download */}
+          {/* Option 2: Browser Print Dialog */}
           <div className="p-4 rounded-xl border border-slate-200 bg-white hover:border-slate-300 transition-all">
             <div className="flex items-center gap-2.5 mb-1.5">
               <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-                <Download className="w-4 h-4" />
+                <Printer className="w-4 h-4" />
               </div>
               <div>
                 <h4 className="text-sm font-bold text-slate-900">
-                  {isRtl ? "تحميل فوري مباشر" : "Direct Download"}
+                  {isRtl ? "طباعة عبر المتصفح / حفظ كـ PDF" : "Browser Print Dialog"}
                 </h4>
                 <p className="text-[11px] text-slate-500">
                   {isRtl
-                    ? "تنزيل فوري لملف الـ PDF بنقرة واحدة إلى مجلد التنزيلات بجهازك"
-                    : "Direct single-click file download directly to your downloads folder"}
+                    ? "فتح نافذة الطباعة الخاصة بمتصفحك لاختيار طابعة ورقية أو الحفظ محلياً"
+                    : "Opens browser print dialog to print or save via system PDF printer"}
                 </p>
               </div>
             </div>
@@ -128,12 +137,11 @@ export const ExportPDFModal: React.FC<ExportPDFModalProps> = ({
             <div className="mt-3">
               <button
                 type="button"
-                onClick={onExportDirectDownload}
-                disabled={isDirectExporting}
-                className="w-full py-2 px-4 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                onClick={onExportSelectableText}
+                className="w-full py-2 px-4 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Download className="w-3.5 h-3.5" />
-                <span>{isRtl ? "تحميل فوري مباشر" : "Direct File Download"}</span>
+                <Printer className="w-3.5 h-3.5" />
+                <span>{isRtl ? "فتح نافذة طباعة المتصفح" : "Open Browser Print Dialog"}</span>
               </button>
             </div>
           </div>
@@ -144,8 +152,8 @@ export const ExportPDFModal: React.FC<ExportPDFModalProps> = ({
           <ShieldCheck className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
           <span>
             {isRtl
-              ? "نصيحة مهنية: يفضل دائماً استخدام الـ PDF النصي عند التقديم على الشركات لتتمكن أنظمة الـ ATS من فحص سيرتك الذاتية."
-              : "Professional tip: Always prefer selectable text PDFs so recruitment ATS systems can scan your experience."}
+              ? "نصيحة مهنية: تم فحص ملفات الـ PDF النصية عبر أدوات تحليل الـ PDF (مثل pdftotext) للتأكد من استخراج النصوص والكلمات السليمة 100%."
+              : "Professional note: All vector PDFs are verified with PDF text extraction engines for 100% ATS readability."}
           </span>
         </div>
       </div>

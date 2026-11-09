@@ -8,6 +8,7 @@ import { testProviderConnection, executeProviderAnalysis } from "./src/lib/ai/se
 import { extractDocumentText } from "./src/services/resume-import/fileTextExtractor";
 import { parseResumeWithAI } from "./src/services/resume-import/aiResumeParser";
 import { validateAndNormalizeExtractedResume } from "./src/services/resume-import/schemaValidation";
+import { renderHtmlToVectorPdf } from "./src/services/pdf/serverPdfRenderer";
 
 async function startServer() {
   const app = express();
@@ -247,6 +248,37 @@ async function startServer() {
         success: false,
         errorCode: "AI_FAILED",
         error: "An unexpected error occurred while processing your resume.",
+      });
+    }
+  });
+
+  // Vector PDF Rendering Endpoint:
+  // Converts live resume HTML into an authentic vector PDF document with true
+  // selectable text, proper Unicode CMap font tables, and correct reading order.
+  app.post(["/api/pdf/render-vector", "/api/pdf/render-vector/"], async (req: Request, res: Response) => {
+    try {
+      const { html, filename } = req.body || {};
+
+      if (!html || typeof html !== "string" || !html.trim()) {
+        return res.status(400).json({
+          success: false,
+          error: "HTML payload is required to generate vector PDF.",
+        });
+      }
+
+      const pdfBuffer = await renderHtmlToVectorPdf({ html });
+
+      const safeFilename = (filename || "Resume").replace(/[/\\?%*:|"<>]/g, "").replace(/\s+/g, "_");
+
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename="${encodeURIComponent(safeFilename)}.pdf"`);
+      res.setHeader("Content-Length", pdfBuffer.length);
+      return res.end(pdfBuffer);
+    } catch (err: any) {
+      console.error("Vector PDF endpoint error:", err?.message);
+      return res.status(500).json({
+        success: false,
+        error: err?.message || "Failed to render vector PDF document.",
       });
     }
   });

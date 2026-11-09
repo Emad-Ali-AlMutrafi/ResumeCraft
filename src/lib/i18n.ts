@@ -1022,7 +1022,7 @@ export const translations: Record<Language, Translations> = {
     ctaFree: "مجاني للمعاينة والتحرير الكامل",
     ctaInstant: "تحميل PDF فوري ومباشر",
     footerTagline: "صُمم لنجاح المرشحين ومطابقة أحدث معايير التوظيف العالمية.",
-    footerRights: "شركة سيرتك للتقنيات. جميع الحقوق محفوظة.",
+    footerRights: ".جميع الحقوق محفوظة",
     footerDesigned: "تم التطوير باحترافية لدعم الباحثين عن عمل حول العالم.",
     footerHelp: "المساعدة",
     footerPrivacy: "الخصوصية",
