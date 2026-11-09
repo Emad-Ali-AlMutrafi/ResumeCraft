@@ -571,7 +571,7 @@ export const translations: Record<Language, Translations> = {
     ctaFree: "Free to edit & preview",
     ctaInstant: "Instant PDF download",
     footerTagline: "Designed for candidate success & modern hiring standards.",
-    footerRights: "ResumeCraft Technologies, Inc. All rights reserved.",
+    footerRights: "ResumeCraft, Inc. All rights reserved.",
     footerDesigned: "Engineered with precision for job seekers worldwide.",
     footerHelp: "Help",
     footerPrivacy: "Privacy",
