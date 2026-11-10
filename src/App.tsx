@@ -40,7 +40,7 @@ import { ToastContainer, ToastMessage } from "./components/ui/Toast";
 import { ExportPDFModal } from "./components/resume/ExportPDFModal";
 import { useLanguage } from "./context/LanguageContext";
 import { useAuth } from "./context/AuthContext";
-import { exportResumeToPDF, ExportStep } from "./lib/export/pdfExport";
+import { exportResumeToPDF, exportVectorPDFViaServer, ExportStep } from "./lib/export/pdfExport";
 
 export default function App() {
   const { language, isRtl, t } = useLanguage();
@@ -474,6 +474,52 @@ export default function App() {
     }
   };
 
+  // Action: Direct download of 100% Vector PDF with true Unicode selectable text (ATS-friendly)
+  const handleExportVectorPDF = async () => {
+    setIsExportPDFModalOpen(false);
+
+    if (exportStep !== "idle") return;
+
+    if (currentView !== "builder") {
+      setCurrentView("builder");
+      await new Promise((r) => setTimeout(r, 250));
+    }
+
+    setExportStep("preparing");
+
+    try {
+      const result = await exportVectorPDFViaServer({
+        resumeData,
+        isRtl,
+        onProgress: (step) => {
+          setExportStep(step);
+        },
+      });
+
+      if (result.success) {
+        setExportStep("downloaded");
+        addToast({
+          type: "success",
+          title: isRtl ? "تم تحميل ملف PDF النصي بنجاح" : "Vector PDF Downloaded",
+          description: isRtl
+            ? `تم حفظ ملف PDF نصي عالي النقاء متوافق مع أنظمة التوظيف ATS لـ ${resumeData.personalInfo.fullName || "السيرة الذاتية"}.`
+            : `Saved selectable vector ATS-friendly PDF to your downloads folder.`,
+        });
+
+        setTimeout(() => {
+          setExportStep("idle");
+        }, 2500);
+      } else {
+        // Fallback gracefully to direct client export if server endpoint encountered issues
+        console.warn("Server vector PDF failed, falling back to client export:", result.error);
+        await handleDirectDownloadPDF();
+      }
+    } catch (err) {
+      console.error("Vector PDF Export error:", err);
+      await handleDirectDownloadPDF();
+    }
+  };
+
   // Action: Save as 100% vector selectable text PDF (via browser print engine)
   const handlePrintResume = async () => {
     setIsExportPDFModalOpen(false);
@@ -749,8 +795,10 @@ export default function App() {
       <ExportPDFModal
         isOpen={isExportPDFModalOpen}
         onClose={() => setIsExportPDFModalOpen(false)}
+        onExportVectorPDF={handleExportVectorPDF}
         onExportSelectableText={handlePrintResume}
         onExportDirectDownload={handleDirectDownloadPDF}
+        isVectorExporting={exportStep === "generating" || exportStep === "preparing"}
         isDirectExporting={isExporting}
       />
 
