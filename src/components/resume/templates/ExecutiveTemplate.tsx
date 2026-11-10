@@ -57,7 +57,7 @@ export const ExecutiveTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
           <section>
             <div className="border-b border-slate-300 pb-0.5 mb-1.5 flex justify-between items-baseline">
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-950">
-                {t.summarySectionTitle}
+                {data.sectionTitles?.summary || t.summarySectionTitle}
               </h2>
             </div>
             <p className="text-slate-800 leading-relaxed" dir="auto">
@@ -71,7 +71,7 @@ export const ExecutiveTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
           <section>
             <div className="border-b border-slate-300 pb-0.5 mb-2 flex justify-between items-baseline">
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-950">
-                {t.experienceSectionTitle}
+                {data.sectionTitles?.experience || t.experienceSectionTitle}
               </h2>
             </div>
             <div className="space-y-3.5">
@@ -110,7 +110,7 @@ export const ExecutiveTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
           <section>
             <div className="border-b border-slate-300 pb-0.5 mb-1.5 flex justify-between items-baseline">
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-950">
-                {t.educationSectionTitle}
+                {data.sectionTitles?.education || t.educationSectionTitle}
               </h2>
             </div>
             <div className="space-y-2">
@@ -139,7 +139,7 @@ export const ExecutiveTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
           <section>
             <div className="border-b border-slate-300 pb-0.5 mb-1.5 flex justify-between items-baseline">
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-950">
-                {t.skillsSectionTitle}
+                {data.sectionTitles?.skills || t.skillsSectionTitle}
               </h2>
             </div>
             <div className="text-xs text-slate-800 leading-relaxed">
@@ -161,7 +161,7 @@ export const ExecutiveTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
           <section>
             <div className="border-b border-slate-300 pb-0.5 mb-1.5 flex justify-between items-baseline">
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-950">
-                {t.projectsSectionTitle}
+                {data.sectionTitles?.projects || t.projectsSectionTitle}
               </h2>
             </div>
             <div className="space-y-2">
@@ -187,7 +187,7 @@ export const ExecutiveTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
           <section>
             <div className="border-b border-slate-300 pb-0.5 mb-1.5 flex justify-between items-baseline">
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-950">
-                {t.certificationsSectionTitle}
+                {data.sectionTitles?.certifications || t.certificationsSectionTitle}
               </h2>
             </div>
             <div className="text-xs text-slate-800 space-y-1">
@@ -206,7 +206,7 @@ export const ExecutiveTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
           <section>
             <div className="border-b border-slate-300 pb-0.5 mb-1.5 flex justify-between items-baseline">
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-950">
-                {t.languagesSectionTitle}
+                {data.sectionTitles?.languages || t.languagesSectionTitle}
               </h2>
             </div>
             <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-800">

@@ -146,5 +146,6 @@ export function applyImportedResume(
       languages: existing.visibleSections.languages || languages.length > 0,
       awards: existing.visibleSections.awards || awards.length > 0,
     },
+    sectionTitles: existing.sectionTitles || incoming.sectionTitles,
   };
 }

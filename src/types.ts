@@ -67,6 +67,17 @@ export interface AwardItem {
   year: string;
 }
 
+export interface SectionTitles {
+  summary?: string;
+  experience?: string;
+  education?: string;
+  skills?: string;
+  projects?: string;
+  certifications?: string;
+  languages?: string;
+  awards?: string;
+}
+
 export interface ResumeData {
   personalInfo: PersonalInfo;
   summary: string;
@@ -83,6 +94,7 @@ export interface ResumeData {
     languages: boolean;
     awards: boolean;
   };
+  sectionTitles?: SectionTitles;
 }
 
 export type TemplateId = "modern" | "minimal" | "executive";

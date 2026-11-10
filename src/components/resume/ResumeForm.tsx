@@ -9,6 +9,7 @@ import { ProjectsEditor } from "./editors/ProjectsEditor";
 import { CertificationsEditor } from "./editors/CertificationsEditor";
 import { LanguagesEditor } from "./editors/LanguagesEditor";
 import { AdditionalSectionsModal } from "./editors/AdditionalSectionsModal";
+import { SectionHeaderTitle, SectionTitleBanner } from "./SectionTitleEditor";
 import {
   User,
   FileText,
@@ -147,10 +148,14 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ data, onChange, onOpenIm
               <FileText className="w-4 h-4" />
             </div>
             <div>
-              <div className="text-xs font-bold text-slate-900 flex items-center gap-2">
-                <span>{t.sectionSummary}</span>
-                {isSummaryComplete && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />}
-              </div>
+              <SectionHeaderTitle
+                sectionKey="summary"
+                defaultTitle={t.sectionSummary}
+                isComplete={isSummaryComplete}
+                data={data}
+                onChange={onChange}
+                isRtl={isRtl}
+              />
               <p className="text-[11px] text-slate-500 mt-0.5">
                 {t.summarySubtitle}
               </p>
@@ -170,6 +175,13 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ data, onChange, onOpenIm
               transition={{ duration: 0.18 }}
               className="px-4 pb-4 border-t border-slate-100"
             >
+              <SectionTitleBanner
+                sectionKey="summary"
+                defaultTitle={t.sectionSummary}
+                data={data}
+                onChange={onChange}
+                isRtl={isRtl}
+              />
               <SummaryEditor
                 summary={data.summary}
                 onChange={(summary) => onChange({ ...data, summary })}
@@ -191,13 +203,15 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ data, onChange, onOpenIm
               <Briefcase className="w-4 h-4" />
             </div>
             <div>
-              <div className="text-xs font-bold text-slate-900 flex items-center gap-2">
-                <span>{t.sectionExperience}</span>
-                <span className="text-[10px] font-normal px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600">
-                  {data.experience.length}
-                </span>
-                {isExperienceComplete && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />}
-              </div>
+              <SectionHeaderTitle
+                sectionKey="experience"
+                defaultTitle={t.sectionExperience}
+                count={data.experience.length}
+                isComplete={isExperienceComplete}
+                data={data}
+                onChange={onChange}
+                isRtl={isRtl}
+              />
               <p className="text-[11px] text-slate-500 mt-0.5">
                 {t.experienceSubtitle}
               </p>
@@ -217,6 +231,13 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ data, onChange, onOpenIm
               transition={{ duration: 0.18 }}
               className="px-4 pb-4 border-t border-slate-100"
             >
+              <SectionTitleBanner
+                sectionKey="experience"
+                defaultTitle={t.sectionExperience}
+                data={data}
+                onChange={onChange}
+                isRtl={isRtl}
+              />
               <ExperienceEditor
                 items={data.experience}
                 onChange={(experience) => onChange({ ...data, experience })}
@@ -238,13 +259,15 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ data, onChange, onOpenIm
               <GraduationCap className="w-4 h-4" />
             </div>
             <div>
-              <div className="text-xs font-bold text-slate-900 flex items-center gap-2">
-                <span>{t.sectionEducation}</span>
-                <span className="text-[10px] font-normal px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600">
-                  {data.education.length}
-                </span>
-                {isEducationComplete && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />}
-              </div>
+              <SectionHeaderTitle
+                sectionKey="education"
+                defaultTitle={t.sectionEducation}
+                count={data.education.length}
+                isComplete={isEducationComplete}
+                data={data}
+                onChange={onChange}
+                isRtl={isRtl}
+              />
               <p className="text-[11px] text-slate-500 mt-0.5">
                 {t.educationSubtitle}
               </p>
@@ -264,6 +287,13 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ data, onChange, onOpenIm
               transition={{ duration: 0.18 }}
               className="px-4 pb-4 border-t border-slate-100"
             >
+              <SectionTitleBanner
+                sectionKey="education"
+                defaultTitle={t.sectionEducation}
+                data={data}
+                onChange={onChange}
+                isRtl={isRtl}
+              />
               <EducationEditor
                 items={data.education}
                 onChange={(education) => onChange({ ...data, education })}
@@ -285,13 +315,15 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ data, onChange, onOpenIm
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <div className="text-xs font-bold text-slate-900 flex items-center gap-2">
-                <span>{t.sectionSkills}</span>
-                <span className="text-[10px] font-normal px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600">
-                  {data.skills.length}
-                </span>
-                {isSkillsComplete && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />}
-              </div>
+              <SectionHeaderTitle
+                sectionKey="skills"
+                defaultTitle={t.sectionSkills}
+                count={data.skills.length}
+                isComplete={isSkillsComplete}
+                data={data}
+                onChange={onChange}
+                isRtl={isRtl}
+              />
               <p className="text-[11px] text-slate-500 mt-0.5">
                 {isRtl ? "اللغات البرمجية، المكتبات، المنصات السحابية ومستوى الكفاءة" : "Languages, libraries, cloud platforms, and proficiency"}
               </p>
@@ -311,6 +343,13 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ data, onChange, onOpenIm
               transition={{ duration: 0.18 }}
               className="px-4 pb-4 border-t border-slate-100"
             >
+              <SectionTitleBanner
+                sectionKey="skills"
+                defaultTitle={t.sectionSkills}
+                data={data}
+                onChange={onChange}
+                isRtl={isRtl}
+              />
               <SkillsEditor
                 items={data.skills}
                 onChange={(skills) => onChange({ ...data, skills })}
@@ -333,12 +372,14 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ data, onChange, onOpenIm
                 <FolderGit2 className="w-4 h-4" />
               </div>
               <div>
-                <div className="text-xs font-bold text-slate-900 flex items-center gap-2">
-                  <span>{t.sectionProjects}</span>
-                  <span className="text-[10px] font-normal px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600">
-                    {data.projects.length}
-                  </span>
-                </div>
+                <SectionHeaderTitle
+                  sectionKey="projects"
+                  defaultTitle={t.sectionProjects}
+                  count={data.projects.length}
+                  data={data}
+                  onChange={onChange}
+                  isRtl={isRtl}
+                />
                 <p className="text-[11px] text-slate-500 mt-0.5">
                   {t.projectsSubtitle}
                 </p>
@@ -358,6 +399,13 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ data, onChange, onOpenIm
                 transition={{ duration: 0.18 }}
                 className="px-4 pb-4 border-t border-slate-100"
               >
+                <SectionTitleBanner
+                  sectionKey="projects"
+                  defaultTitle={t.sectionProjects}
+                  data={data}
+                  onChange={onChange}
+                  isRtl={isRtl}
+                />
                 <ProjectsEditor
                   items={data.projects}
                   onChange={(projects) => onChange({ ...data, projects })}
@@ -381,12 +429,14 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ data, onChange, onOpenIm
                 <Award className="w-4 h-4" />
               </div>
               <div>
-                <div className="text-xs font-bold text-slate-900 flex items-center gap-2">
-                  <span>{t.sectionCertifications}</span>
-                  <span className="text-[10px] font-normal px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600">
-                    {data.certifications.length}
-                  </span>
-                </div>
+                <SectionHeaderTitle
+                  sectionKey="certifications"
+                  defaultTitle={t.sectionCertifications}
+                  count={data.certifications.length}
+                  data={data}
+                  onChange={onChange}
+                  isRtl={isRtl}
+                />
                 <p className="text-[11px] text-slate-500 mt-0.5">
                   {t.certificationsSubtitle}
                 </p>
@@ -406,6 +456,13 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ data, onChange, onOpenIm
                 transition={{ duration: 0.18 }}
                 className="px-4 pb-4 border-t border-slate-100"
               >
+                <SectionTitleBanner
+                  sectionKey="certifications"
+                  defaultTitle={t.sectionCertifications}
+                  data={data}
+                  onChange={onChange}
+                  isRtl={isRtl}
+                />
                 <CertificationsEditor
                   items={data.certifications}
                   onChange={(certifications) => onChange({ ...data, certifications })}
@@ -429,12 +486,14 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ data, onChange, onOpenIm
                 <Languages className="w-4 h-4" />
               </div>
               <div>
-                <div className="text-xs font-bold text-slate-900 flex items-center gap-2">
-                  <span>{t.sectionLanguages}</span>
-                  <span className="text-[10px] font-normal px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600">
-                    {data.languages.length}
-                  </span>
-                </div>
+                <SectionHeaderTitle
+                  sectionKey="languages"
+                  defaultTitle={t.sectionLanguages}
+                  count={data.languages.length}
+                  data={data}
+                  onChange={onChange}
+                  isRtl={isRtl}
+                />
                 <p className="text-[11px] text-slate-500 mt-0.5">
                   {t.languagesSubtitle}
                 </p>
@@ -454,6 +513,13 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ data, onChange, onOpenIm
                 transition={{ duration: 0.18 }}
                 className="px-4 pb-4 border-t border-slate-100"
               >
+                <SectionTitleBanner
+                  sectionKey="languages"
+                  defaultTitle={t.sectionLanguages}
+                  data={data}
+                  onChange={onChange}
+                  isRtl={isRtl}
+                />
                 <LanguagesEditor
                   items={data.languages}
                   onChange={(languages) => onChange({ ...data, languages })}

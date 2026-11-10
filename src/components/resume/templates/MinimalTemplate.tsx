@@ -56,7 +56,7 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
         {summary && (
           <section>
             <h2 className={`text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-2 ${isRtl ? "font-bold text-xs tracking-normal text-slate-500 border-b border-slate-100 pb-1" : ""}`}>
-              {t.summarySectionTitle}
+              {data.sectionTitles?.summary || t.summarySectionTitle}
             </h2>
             <p className="text-slate-700 leading-relaxed font-light" dir="auto">
               {summary}
@@ -68,7 +68,7 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
         {experience.length > 0 && (
           <section>
             <h2 className={`text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-3 ${isRtl ? "font-bold text-xs tracking-normal text-slate-500 border-b border-slate-100 pb-1" : ""}`}>
-              {t.experienceSectionTitle}
+              {data.sectionTitles?.experience || t.experienceSectionTitle}
             </h2>
             <div className="space-y-4">
               {experience.map((exp) => (
@@ -105,7 +105,7 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
         {skills.length > 0 && (
           <section>
             <h2 className={`text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-2 ${isRtl ? "font-bold text-xs tracking-normal text-slate-500 border-b border-slate-100 pb-1" : ""}`}>
-              {t.skillsSectionTitle}
+              {data.sectionTitles?.skills || t.skillsSectionTitle}
             </h2>
             <p className="text-slate-700 leading-relaxed font-light">
               {skills.map((s, i) => (
@@ -122,7 +122,7 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
         {education.length > 0 && (
           <section>
             <h2 className={`text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-2 ${isRtl ? "font-bold text-xs tracking-normal text-slate-500 border-b border-slate-100 pb-1" : ""}`}>
-              {t.educationSectionTitle}
+              {data.sectionTitles?.education || t.educationSectionTitle}
             </h2>
             <div className="space-y-2">
               {education.map((edu) => (
@@ -149,7 +149,7 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
         {visibleSections.projects && projects.length > 0 && (
           <section>
             <h2 className={`text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-2 ${isRtl ? "font-bold text-xs tracking-normal text-slate-500 border-b border-slate-100 pb-1" : ""}`}>
-              {t.projectsSectionTitle}
+              {data.sectionTitles?.projects || t.projectsSectionTitle}
             </h2>
             <div className="space-y-2.5">
               {projects.map((proj) => (
@@ -177,7 +177,7 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
           {visibleSections.certifications && certifications.length > 0 && (
             <section>
               <h2 className={`text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-1.5 ${isRtl ? "font-bold text-xs tracking-normal text-slate-500 border-b border-slate-100 pb-1" : ""}`}>
-                {t.certificationsSectionTitle}
+                {data.sectionTitles?.certifications || t.certificationsSectionTitle}
               </h2>
               <div className="space-y-1">
                 {certifications.map((cert) => (
@@ -193,7 +193,7 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
           {visibleSections.languages && languages.length > 0 && (
             <section>
               <h2 className={`text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-1.5 ${isRtl ? "font-bold text-xs tracking-normal text-slate-500 border-b border-slate-100 pb-1" : ""}`}>
-                {t.languagesSectionTitle}
+                {data.sectionTitles?.languages || t.languagesSectionTitle}
               </h2>
               <div className="text-xs text-slate-600 font-light">
                 {languages.map((l, i) => {

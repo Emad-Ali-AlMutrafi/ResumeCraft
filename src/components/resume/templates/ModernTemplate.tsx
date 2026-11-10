@@ -81,7 +81,7 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
           <section>
             <h2 className={`text-xs font-bold uppercase tracking-wider ${accent.textClass} mb-1.5 flex items-center gap-2`}>
               {isRtl && <span className={`w-1.5 h-3.5 rounded-full ${accent.bgClass} opacity-90 shrink-0`} />}
-              <span>{t.summarySectionTitle}</span>
+              <span>{data.sectionTitles?.summary || t.summarySectionTitle}</span>
               <span className="h-px flex-1 bg-slate-200"></span>
             </h2>
             <p className="text-slate-700 leading-relaxed" dir="auto">
@@ -95,7 +95,7 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
           <section>
             <h2 className={`text-xs font-bold uppercase tracking-wider ${accent.textClass} mb-2.5 flex items-center gap-2`}>
               {isRtl && <span className={`w-1.5 h-3.5 rounded-full ${accent.bgClass} opacity-90 shrink-0`} />}
-              <span>{t.experienceSectionTitle}</span>
+              <span>{data.sectionTitles?.experience || t.experienceSectionTitle}</span>
               <span className="h-px flex-1 bg-slate-200"></span>
             </h2>
             <div className="space-y-3.5">
@@ -134,7 +134,7 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
           <section>
             <h2 className={`text-xs font-bold uppercase tracking-wider ${accent.textClass} mb-2 flex items-center gap-2`}>
               {isRtl && <span className={`w-1.5 h-3.5 rounded-full ${accent.bgClass} opacity-90 shrink-0`} />}
-              <span>{t.skillsSectionTitle}</span>
+              <span>{data.sectionTitles?.skills || t.skillsSectionTitle}</span>
               <span className="h-px flex-1 bg-slate-200"></span>
             </h2>
             <div className="flex flex-wrap gap-1.5">
@@ -160,7 +160,7 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
           <section>
             <h2 className={`text-xs font-bold uppercase tracking-wider ${accent.textClass} mb-2 flex items-center gap-2`}>
               {isRtl && <span className={`w-1.5 h-3.5 rounded-full ${accent.bgClass} opacity-90 shrink-0`} />}
-              <span>{t.educationSectionTitle}</span>
+              <span>{data.sectionTitles?.education || t.educationSectionTitle}</span>
               <span className="h-px flex-1 bg-slate-200"></span>
             </h2>
             <div className="space-y-2">
@@ -189,7 +189,7 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
           <section>
             <h2 className={`text-xs font-bold uppercase tracking-wider ${accent.textClass} mb-2 flex items-center gap-2`}>
               {isRtl && <span className={`w-1.5 h-3.5 rounded-full ${accent.bgClass} opacity-90 shrink-0`} />}
-              <span>{t.projectsSectionTitle}</span>
+              <span>{data.sectionTitles?.projects || t.projectsSectionTitle}</span>
               <span className="h-px flex-1 bg-slate-200"></span>
             </h2>
             <div className="space-y-2.5">
@@ -224,7 +224,7 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
             <section>
               <h2 className={`text-xs font-bold uppercase tracking-wider ${accent.textClass} mb-1.5 flex items-center gap-2`}>
                 {isRtl && <span className={`w-1.5 h-3.5 rounded-full ${accent.bgClass} opacity-90 shrink-0`} />}
-                <span>{t.certificationsSectionTitle}</span>
+                <span>{data.sectionTitles?.certifications || t.certificationsSectionTitle}</span>
                 <span className="h-px flex-1 bg-slate-200"></span>
               </h2>
               <div className="space-y-1.5">
@@ -245,7 +245,7 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, theme }) => {
             <section>
               <h2 className={`text-xs font-bold uppercase tracking-wider ${accent.textClass} mb-1.5 flex items-center gap-2`}>
                 {isRtl && <span className={`w-1.5 h-3.5 rounded-full ${accent.bgClass} opacity-90 shrink-0`} />}
-                <span>{t.languagesSectionTitle}</span>
+                <span>{data.sectionTitles?.languages || t.languagesSectionTitle}</span>
                 <span className="h-px flex-1 bg-slate-200"></span>
               </h2>
               <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
